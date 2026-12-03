@@ -1,0 +1,24 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Exports and slicer projects
+out/
+
+# Old versions, only for tools/compare_old.py
+reference/
+
+# OCP CAD Viewer local state
+.ocp_vscode
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp

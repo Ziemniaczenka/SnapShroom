@@ -1,0 +1,168 @@
+"""pytest               about 2 minutes
+pytest -m slow       every size in steps of 15°, and 60 random parameter sets: about 5 minutes
+"""
+
+import random
+from dataclasses import replace
+from math import cos, radians, sin
+
+import pytest
+import snapfit as sf
+import test_bodies as bodies
+from build123d import *
+from checks import check, estimate, flat_ceilings, islands, random_params
+from snapfit import SIZES, SnapPin, SnapSocket, SnapSocketNegative, mate_location, snapfit
+
+M = SIZES["M"]
+
+
+@pytest.fixture(autouse=True)
+def empty_cache():
+    """Some tests break the model on purpose: no other test may get their shapes."""
+    yield
+    sf._negative.cache_clear()
+    sf._block.cache_clear()
+
+
+# --- the joint
+@pytest.mark.parametrize("beta", (-90, -45, 0, 45, 90))
+@pytest.mark.parametrize("size", SIZES)
+def test_sizes(size, beta):
+    assert check(SIZES[size], beta) == []
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("beta", range(-90, 91, 15))
+@pytest.mark.parametrize("size", SIZES)
+def test_every_beta(size, beta):
+    assert check(SIZES[size], beta) == []
+
+
+_rng = random.Random(1)  # the same "random" cases every time
+RANDOM = [(random_params(_rng), _rng.choice([-90, 0, 90, round(_rng.uniform(-90, 90), 1)])) for _ in range(60)]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("case", range(len(RANDOM)))
+def test_random_parameters(case):
+    assert check(*RANDOM[case]) == []
+
+
+def test_preload():
+    """The arm's bend in the closed joint comes out of the profiles, not out of the parameter."""
+    for p in SIZES.values():
+        assert estimate(p)["rest bend mm"] == pytest.approx(p.preload, abs=0.02)
+
+
+def test_pin_does_not_depend_on_the_arms():
+    assert SnapPin("M").volume == pytest.approx(SnapPin("M", arm_l=3, arm_t=1.2, preload=0).volume, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    "make, message",
+    [
+        (lambda: SnapPin("M", neck_d=4), "bites only"),
+        (lambda: SnapSocket("M", 100), "between -90"),
+        (lambda: SnapSocket("M", 90, arm_h=2), "doesn't fit behind the front wall"),
+        (lambda: SnapSocket("M", 0, arm_h=3.4), "too high"),
+        (lambda: SnapPin("M", tip_l=0.5), "tip_l"),
+    ],
+)
+def test_errors_say_what_is_wrong(make, message):
+    with pytest.raises(ValueError, match=message):
+        make()
+
+
+# --- would the checks notice? Each test breaks the model in one way
+def test_notices_a_missing_roof(monkeypatch):
+    monkeypatch.setattr(sf, "_roof_angle", lambda *a: 0.0)
+    assert any("overhang" in problem for problem in check(M, 0))
+
+
+def test_notices_a_short_hole(monkeypatch):
+    original = sf._pocket_profile
+    monkeypatch.setattr(sf, "_pocket_profile", lambda p, beta: original(replace(p, tip_gap=-0.02), beta))
+    assert any(problem.startswith("pin: only") for problem in check(M, 90))
+
+
+def test_notices_a_stuck_arm(monkeypatch):
+    original = sf._arm_parts
+
+    def with_a_post(p, beta):
+        parts = original(p, beta)
+        parts.arm += sf._arm_plane(p, beta) * sf._box((2.2, 2.4), (0, 0.2), (-3, 3))
+        return parts
+
+    monkeypatch.setattr(sf, "_arm_parts", with_a_post)
+    assert any(problem.startswith("arm: only") for problem in check(M, 45))
+
+
+def test_notices_a_socket_printed_the_wrong_way():
+    area, _, _ = flat_ceilings(SnapSocket("M", 0), M, -90)
+    assert area > 3.2
+
+
+# --- placing it in a design
+def test_mate_location():
+    rng = random.Random(3)
+    direction = lambda: Vector(*(rng.gauss(0, 1) for _ in range(3))).normalized()
+    for i in range(300):
+        insert, up, arm = direction(), direction(), None
+        if i % 10 == 0:  # exactly ±90
+            up, arm = (insert if i % 20 else -insert), direction()
+        place, beta = mate_location((1, 2, 3), insert, up, arm)
+        plane, b = Plane(place), radians(beta)
+        assert (plane.origin - Vector(1, 2, 3)).length < 1e-6
+        assert (plane.z_dir - insert).length < 1e-6
+        assert (plane.y_dir * cos(b) - plane.z_dir * sin(b) - up).length < 1e-6  # print-up, as snapfit.py defines it
+        if arm:
+            assert (plane.y_dir * sin(b) + plane.z_dir * cos(b)).dot(arm) > 0  # the roots point where they should
+
+
+def test_in_a_design():
+    case, lid = Pos(0, 0, 5) * Box(30, 20, 10), Pos(0, 0, 11.5) * Box(30, 20, 3)
+    place, beta = mate_location((0, 0, 10), insert=(0, 0, -1))
+    assert beta == 90
+    assert not (place * SnapSocket("M", beta).block() - case)  # enough material around the socket
+    case -= place * SnapSocketNegative("M", beta)
+    lid += place * SnapPin("M")
+    assert len(case.solids()) == len(lid.solids()) == 1 and case.is_valid and lid.is_valid
+    assert 0 < (case & lid).volume < 0.1  # only the teeth touch the pin
+
+
+def test_joint_and_builder_mode():
+    joint = snapfit("M", 45)
+    together = (joint.socket & joint.pin).volume  # assembled as they come
+    socket = Pos(5, 6, 7) * Rot(20, 30, 40) * joint.socket
+    socket.joints["mate"].connect_to(joint.pin.joints["mate"])  # moves the pin
+    assert (socket & joint.pin).volume == pytest.approx(together, rel=1e-3)
+    with BuildPart() as block:
+        Box(20, 20, 10, align=(Align.CENTER, Align.CENTER, Align.MAX))
+        with Locations(Location((0, 0, 0), (180, 0, 0))):
+            SnapSocketNegative("M", 90)
+    assert 4000 - block.part.volume == pytest.approx(SnapSocketNegative("M", 90, mode=Mode.PRIVATE).volume, rel=1e-3)
+
+
+# --- the printed test bodies
+@pytest.mark.parametrize("version, size, beta, overrides", bodies.TESTS)
+def test_test_bodies(version, size, beta, overrides):
+    assert check(replace(SIZES[size], **overrides), beta) == []
+    for body in bodies.test_pair(size, beta, version, **overrides):
+        assert len(body.solids()) == 1 and body.is_valid
+        assert islands(body, 0.2) == []
+        assert islands(body, 0.16, first=0.2) == []
+
+
+def test_notices_a_missing_bridge(monkeypatch):
+    """Without its bridge, the arm's free end starts in mid-air. (At 90 the whole arm still hangs on its root,
+    so the root is cut here as well.)"""
+    original = sf._arm_parts
+
+    def without_bridge(p, beta):
+        parts = original(p, beta)
+        parts.bridge = Pos(0, 0, 99) * Box(1, 1, 1)
+        parts.arm -= sf._arm_plane(p, beta) * sf._box((-9, 9), (p.arm_l - 0.4, p.arm_l - 0.1), (-9, 0.3))
+        return parts
+
+    monkeypatch.setattr(sf, "_arm_parts", without_bridge)
+    assert islands(bodies.test_pair("M", 90, "A")[0], 0.2) != []

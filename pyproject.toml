@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "snapfit"
+version = "0.1.0"
+description = "Parametric snap fit for 3D printing with build123d: a round pin and a socket for any printing direction"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["build123d>=0.13,<0.14"]
+
+[project.optional-dependencies]
+test = ["pytest", "numpy"]
+tools = ["ocp_vscode", "ipykernel"]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = ["snapfit"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests", "tools"]
+addopts = "-m 'not slow'"
+markers = ["slow: every size in steps of 15°, and 60 random parameter sets. Run them with: pytest -m slow"]
