@@ -17,8 +17,8 @@ BETA, the angle the SOCKET is printed at (the pin doesn't care):
     -90  opening lies on the build plate
 In the frame above, print-up is (0, cos beta, -sin beta). mate_location() works it out for you.
 
-The arms always lie flat when printing, so they bend within the layers and have the same
-strength at every beta. Only the tooth and the opening turn with beta.
+The arms always lie flat when printing, so they bend within the layers at every beta. Only the tooth
+and the opening turn with beta. The arms' height changes a bit: arm_h at 0, arm_h90 at ±90.
 
 IN A DESIGN:
     from snapfit import SnapPin, SnapSocketNegative, mate_location
@@ -35,7 +35,7 @@ Cells: Setup → The table → Profiles → The socket's shape → The component
 # %% Setup
 from dataclasses import dataclass, fields, replace
 from functools import lru_cache
-from math import acos, asin, atan, atan2, cos, degrees, hypot, radians, sin, sqrt, tan
+from math import acos, asin, atan, atan2, ceil, cos, degrees, hypot, radians, sin, sqrt, tan
 from types import SimpleNamespace
 
 from build123d import *
@@ -63,27 +63,34 @@ class SnapParams:
     fit: float = 0.05  # the head's radius is this much smaller than the opening's
 
     # --- ARMS. They decide the socket's depth at beta = 0, and how long the joint stays tight:
-    #     force ~ bite · arm_h · arm_t³ / arm_l³     strain ~ bite · arm_t / arm_l²
-    #     A shorter arm needs a smaller bite (a thicker neck), or it stays bent after a few uses
-    arm_t: float = 0.8  # thickness, the bending direction. 0.4 nozzle: use 0.8 or 1.2
-    arm_h: float = 1.4  # height when printing. More force for the same strain. At beta = ±90 limited by to_neck
-    arm_l: float = 2.5  # from the tooth to the root
+    #     force ~ bend · arm_h · arm_t³ / arm_l³     strain ~ bend · arm_t / arm_l²
+    #     A PETG arm of 0.8 x 2.5 springs back about 0.2 mm. The rest of its first bend stays
+    arm_t: float = 0.8  # thickness, the bending direction. 0.4 nozzle: 0.8 (2 lines) to 1.2 (3 lines)
+    arm_h: float = 2.0  # height when printing, at beta = 0. More force for the same strain
+    arm_h90: float = 1.4  # the same at beta = ±90, where it costs depth. Between: a mix of both
+    arm_l: float = 2.5  # from the tooth to the root. Costs depth at beta = 0, not at ±90
     tooth_w: float = 2.0  # width of the tooth along the arm
     root_fillet: float = 0.3
 
     # --- FIT
-    preload: float = 0.08  # the arm stays bent this much when the joint is closed: pulls the pin in
-    tooth_gap: float = 0.05  # between the tooth's nose and the neck
+    preload: float = 0.2  # the arm stays bent this much when the joint is closed: pulls the pin in
+    tooth_gap: float = 0.05  # between the tooth's nose and the neck, when closed
     mouth_gap: float = 0.10  # around the pin's cone, in the front wall
     tip_gap: float = 0.3  # behind the pin's tip
     play: float = 0.15  # free space left behind a fully bent arm
 
-    # --- PRINTING (heights: whole layers of 0.2)
+    # --- PRINTING (heights: whole layers of 0.2). Too little air and the arms fuse with the case
     overhang: float = 30.0  # gamma: flattest slope that prints without support, from horizontal
-    gap_z: float = 0.4  # above and below the arm
-    gap_front: float = 0.2  # the same towards the front wall (beta = ±90), where space is tight
+    gap_top: float = 0.8  # air above the arm: the ceiling sags
+    gap_bottom: float = 0.6  # air below the arm
+    gap_front: float = 0.6  # air to the front wall, when it's the ceiling (beta = 90). At -90 it's the floor: 0.2 less
     gap_xy: float = 0.4  # between the arm's free end and the wall, when printed side by side
-    bridge_t: float = 0.2  # the arm's first layer reaches the wall. It breaks at the first use
+    bridge_t: float = 0.2  # one layer. The arm's first layer reaches the wall, and breaks off it at the first use.
+    #   The ceiling's first layer has a straight edge: a round one can't be pulled tight, and sags.
+    #   Best: your layer height, then it's always one layer. 0.2 is safe for every layer up to 0.2. Thinner than
+    #   a layer, it disappears at some heights, and the arm's free end is printed in mid-air
+    beam: float = 0.0  # 0: the ceiling is laid along the arms. 0.5: first a beam this wide beside the hole, then
+    #   the ceiling on top of it, across the arms
     wall: float = 0.8  # least material around the socket
 
     def __post_init__(self):  # checks every row AND every override
@@ -93,12 +100,14 @@ class SnapParams:
 
         need(0 < self.overhang < 60, f"overhang {self.overhang} must be between 0 and 60")
         need(10 <= self.release_angle <= 90, f"release_angle {self.release_angle} must be between 10 and 90")
-        need(self.bite > 0.1, f"the tooth bites only {self.bite:.2f}: make neck_d {self.neck_d} smaller or opening_d {self.opening_d} bigger")
+        need(self.click > 0.1, f"the tooth bites only {self.click:.2f}: make neck_d {self.neck_d} smaller or opening_d {self.opening_d} bigger")
         need(self.tooth_gap < self.groove_r, f"tooth_gap {self.tooth_gap} must be smaller than groove_r {self.groove_r}")
         need(self.head_fillet < self.head_r, f"head_fillet {self.head_fillet} is bigger than the head")
         need(self.to_neck > self.groove_r, f"to_neck {self.to_neck} must be bigger than groove_r {self.groove_r}")
-        need(self.arm_h / 2 - self.bridge_t > 0.2, f"arm_h {self.arm_h} leaves no room for a tooth above the bridge")
-        need(self.arm_h / 2 + self.gap_z < self.opening_d / 2, f"arm_h {self.arm_h} is too high for opening_d {self.opening_d}")
+        need(min(self.arm_h, self.arm_h90) / 2 - self.bridge_t > 0.2, f"arm_h {self.arm_h} / {self.arm_h90} leaves no room for a tooth above the bridge")
+        for name, gap in (("gap_top", self.gap_top), ("gap_bottom", self.gap_bottom)):
+            need(self.arm_h / 2 + gap < 0.93 * self.opening_d / 2, f"arm_h {self.arm_h} with {name} {gap} is too high for opening_d {self.opening_d}")
+        need(self.gap_front > 0.3, f"gap_front {self.gap_front} is too small: the arms would fuse with the front wall")
         need(self.tooth_w / 2 + self.gap_xy < self.opening_d / 2, f"tooth_w {self.tooth_w} is too wide for opening_d {self.opening_d}")
         need(self.arm_l > self.tooth_w / 2 + self.root_fillet, f"arm_l {self.arm_l} is shorter than the tooth")
         need(self.arm_l > self.arm_t, f"arm_l {self.arm_l} must be longer than arm_t {self.arm_t}")
@@ -121,33 +130,34 @@ class SnapParams:
         return self.front_t + self.to_neck
 
     @property
+    def nose_r(self) -> float:
+        """How close the tooth's nose comes to the axis, without a pin. In the closed joint the arm is bent
+        by `preload`, and the nose stays `tooth_gap` away from the neck."""
+        return self.neck_d / 2 + self.tooth_gap - self.preload
+
+    @property
     def tooth_z(self) -> float:
         """The tooth sits a bit deeper than the neck, so it rests on the slope under the head, not in
         the bottom of the groove. That's what pulls the pin in, and takes up some wear."""
-        a = self.profile().alpha
-        return self.neck_z + (self.preload * cos(a) + self.tooth_gap) / sin(a)
+        return self.neck_z + self.tooth_gap / sin(self.profile().alpha)
+
+    @property
+    def click(self) -> float:
+        """How far the arm moves from the closed position until the head passes."""
+        return self.head_r - self.neck_d / 2 - self.tooth_gap
 
     @property
     def bite(self) -> float:
-        """How far the arm bends when the head passes."""
-        return self.head_r - self.neck_d / 2 - self.tooth_gap
+        """How far the arm bends in all when the head passes."""
+        return self.click + self.preload
+
+    def arm_height(self, beta: float) -> float:
+        return self.arm_h * cos(radians(beta)) ** 2 + self.arm_h90 * sin(radians(beta)) ** 2
 
     @property
     def arm_x(self) -> float:
         """Inner face of the arm. Not exactly at the opening's radius: touching faces break booleans."""
         return self.opening_d / 2 + 0.05
-
-    @property
-    def slot_in(self) -> float:
-        """Inner wall of the slot. It must reach into the round hole, with room around the tooth."""
-        reach = max(self.arm_h / 2 + self.gap_z, self.tooth_w / 2 + self.gap_xy)
-        return min(self.arm_x - 0.3, sqrt((self.opening_d / 2) ** 2 - reach**2) - 0.05)
-
-    @property
-    def slot_x(self) -> float:
-        """Outer wall of the slot: the arm's free end moves more than the tooth does."""
-        free_end = self.bite * (1 + 1.5 * (self.tooth_w / 2) / self.arm_l)
-        return self.arm_x + self.arm_t + free_end + self.play
 
     def profile(self) -> SimpleNamespace:
         """The points of the pin's half section, computed (no fillet() that could fail).
@@ -187,10 +197,10 @@ class SnapParams:
         )  # fmt: skip
 
 
-SIZES: dict[str, SnapParams] = {  # the table's rows. NOT TESTED YET: starting values for the first prints
-    "S": SnapParams(opening_d=3, neck_d=2.3, to_neck=0.8, tip_l=1.5, front_t=0.4, arm_l=2.4, tooth_w=1.6),
-    "M": SnapParams(opening_d=4, neck_d=3.3, to_neck=0.8, tip_l=1.6),
-    "L": SnapParams(opening_d=6, neck_d=5.3, to_neck=1.0, tip_l=1.7, arm_h=1.8, tooth_w=2.4),
+SIZES: dict[str, SnapParams] = {  # the table's rows. NOT TESTED YET: values for the second test plate
+    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=0.8, tip_l=1.5, front_t=0.4, arm_h=1.2, arm_h90=1.4, arm_l=2.4, tooth_w=1.6, preload=0.15, gap_top=0.6),
+    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=0.8, tip_l=1.6),
+    "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.0, tip_l=1.7, arm_h=2.4, arm_h90=1.8, tooth_w=2.4),
 }
 
 
@@ -258,10 +268,13 @@ def _pocket_profile(p: SnapParams, beta: float) -> tuple[Sketch, float]:
             edges.append(ellipse(0, t(lo)))
         else:
             lo = 0
-        if hi < radians(89):  # two lines, then the rest of the dome
+        if hi < radians(92):  # two lines, then the rest of the dome (from 89° on there's no rest: a flat end)
+            hi = radians(90) if hi > radians(89) else hi
             det = sin(hi - lo)
             corner = ((reach(lo) * sin(hi) - reach(hi) * sin(lo)) / det, z0 + (reach(hi) * cos(lo) - reach(lo) * cos(hi)) / det)
-            edges += [Line(on(lo), corner), Line(corner, on(hi)), ellipse(t(hi), radians(90))]
+            edges += [Line(on(lo), corner), Line(corner, on(hi))]
+            if hi < radians(90):
+                edges.append(ellipse(t(hi), radians(90)))
             z_end, end_r = z0 + b, flat
         else:  # a cone with a small flat end: up to Ø2 bridges fine, and a sharp cone would go much deeper
             end_r = min(1.0, (reach(lo) - b * sin(lo)) / cos(lo))  # second value: where the line is as high as the dome
@@ -274,16 +287,74 @@ def _pocket_profile(p: SnapParams, beta: float) -> tuple[Sketch, float]:
 
 
 # %% The socket's shape
-def _arm_z(p: SnapParams, beta: float) -> float:
-    """Depth of the arm's middle: at the tooth. Near ±90, where the arm lies flat behind the front wall,
-    a bit deeper if it needs the room. (The tooth stays where the pin wants it.)"""
-    return max(p.tooth_z, p.front_t + (p.arm_h / 2 + p.gap_front) * abs(sin(radians(beta))))
+LAYER = 0.2  # the ceiling is a whole number of these above the arm's underside
 
 
-def _arm_plane(p: SnapParams, beta: float) -> Plane:
-    """The plane the arms lie in. Local x: bending, y: towards the root, z: print-up. Origin: near the tooth."""
-    b = radians(beta)
-    return Plane((0, 0, _arm_z(p, beta)), x_dir=(-1, 0, 0), z_dir=(0, cos(b), -sin(b)))
+@lru_cache(maxsize=256)
+def _room(p: SnapParams, beta: float) -> SimpleNamespace:
+    """Where the arm is, and the slot around it.
+
+    .plane is the plane the arms lie in. Local x: bending, y: towards the root, z: print-up. Origin: on
+    the pin's axis, at the depth .arm_z. .h (half the arm's height), .floor and .ceiling count from there.
+    """
+    b, r = radians(beta), p.opening_d / 2
+    sinb, cosb, steep = sin(b), cos(b), abs(sin(b))
+    h = p.arm_height(beta) / 2
+
+    # the arm is as deep as the tooth, or deeper if it needs the air behind the front wall (near ±90)
+    air = p.gap_front if beta > 0 else p.gap_front - LAYER
+    arm_z = max(p.tooth_z, p.front_t + (h + air) * steep)
+    shift = (arm_z - p.tooth_z) * steep  # how far the tooth is off the arm's middle: up (beta > 0) or down
+    nose, slope = p.groove_r - p.tooth_gap, p.bridge_t + (p.arm_x - p.nose_r) * tan(radians(p.overhang))
+    # opening up: the tooth's working half must be on the arm. Opening down: the slope that the tooth grows
+    # on may cut a bit off the nose, but not more than 0.03 of the bite
+    most = h - 0.1 if beta > 0 else h - slope + sqrt(0.06 * nose - 0.0009)
+    if steep > 0.01 and shift > most + 1e-6:
+        raise ValueError(f"snap fit: arm_h90 {p.arm_h90} doesn't fit behind the front wall at beta {beta:g}: to_neck must be at least {p.to_neck + (shift - most) / steep:.2f}")
+
+    front_gap = p.gap_xy * cosb + air * steep  # from the arm to the front wall, along the axis
+    free = p.tooth_w / 2  # from the tooth to the arm's free end: shorter if the front wall is in the way
+    if cosb > 0.01:
+        free = min(free, (arm_z - p.front_t - front_gap + h * steep) / cosb)
+    y0, y1 = -p.tooth_w / 2 - p.gap_xy - 0.1, p.arm_l  # the slot's ends
+    slot_x = p.arm_x + p.arm_t + p.bite * (1 + 1.5 * free / p.arm_l) + p.play  # the free end moves more than the tooth
+
+    ceiling = ceil((2 * h + p.gap_top) / LAYER - 1e-6) * LAYER - h
+    if ceiling * cosb > 0.95 * r:
+        ceiling = h + p.gap_top
+    if beta > 0:  # or the front wall is the ceiling
+        ceiling = min(ceiling, (arm_z - p.front_t + y1 * cosb) / sinb)
+    if flat := beta < -89.9:  # the slots are as deep as the hole: one ceiling over everything
+        end = p.neck_z + p.tip_l + p.tip_gap - arm_z
+        ceiling = max(ceiling, ceil((end + h) / LAYER - 1e-6) * LAYER - h)
+    floor = h + p.gap_bottom
+
+    # the slot's inner wall: it must reach into the round hole, with room around the tooth
+    reach = max(ceiling * cosb, floor * cosb, p.tooth_w / 2 + p.gap_xy)
+    slot_in = min(p.arm_x - p.gap_xy, sqrt(r**2 - reach**2) - 0.05)
+
+    # the hole in the ceiling's first layer: straight along the slot, as wide as the round hole at its widest
+    # place. A bit wider if the next layer still has something to lie on: the edge may sag a bit
+    roof = radians(_roof_angle(p, beta, atan((p.profile().base_r + p.mouth_gap - r) / p.front_t)))
+
+    def widest(z: float) -> float:  # half the hole's width at the height z, anywhere along the slot
+        ends = [y * sinb + z * cosb for y in (y0, y1)]  # distance from the pin's axis
+        d = 0.0 if ends[0] * ends[1] < 0 else min(abs(e) for e in ends)
+        return sqrt(r**2 - d**2) if d <= r * cos(roof) else max(0.0, (r - d * cos(roof)) / sin(roof))
+
+    step = p.bridge_t + 0.01  # never exactly one layer: at some heights it would fall between two
+    mouth = step * max(0.0, sinb) * (p.profile().base_r + p.mouth_gap - r) / p.front_t  # the hole gets wider towards the front
+    slope = LAYER / tan(radians(p.overhang))  # so much narrower may the next layer be
+    now, above = widest(ceiling + 0.5 * LAYER), widest(ceiling + 1.5 * LAYER)
+    edge = now + mouth + 0.02 + min(0.13 * cosb, max(0.0, slope - (now - above)))
+    edges = [edge]
+    if above < 1.0:  # near 0 the hole is almost over at that height: close it in straight steps
+        while edges[-1] - slope > 0.15:
+            edges.append(edges[-1] - slope)
+    return SimpleNamespace(
+        plane=Plane((0, 0, arm_z), x_dir=(-1, 0, 0), z_dir=(0, cosb, -sinb)), arm_z=arm_z, h=h, front_gap=front_gap,
+        y0=y0, y1=y1, slot_in=slot_in, slot_x=slot_x, floor=floor, ceiling=ceiling, flat=flat, edge=edge, edges=edges, step=step,
+    )  # fmt: skip
 
 
 def _roof_angle(p: SnapParams, beta: float, mouth_angle: float) -> float:
@@ -324,9 +395,13 @@ def _box(x: tuple, y: tuple, z: tuple) -> Part:
 
 
 def _tooth_ring(p: SnapParams) -> Part:
-    """The groove's shape as a ring around the pin: a round nose, then slopes out into the arm."""
+    """The tooth's shape as a ring: a round nose, then slopes out into the arm. For the side x < 0.
+
+    The ring is as wide as the pin's HEAD, and moved sideways until its nose is where it should be.
+    So the whole width of the tooth slides over the head, not only its two corners.
+    """
     r, a = p.groove_r - p.tooth_gap, p.profile().alpha
-    cx, out = p.neck_d / 2 + p.groove_r, p.slot_x + 2
+    cx, out = p.head_r + r, p.head_r + 4
     x, dz = cx - r * cos(a), r * sin(a)
     dz_out = dz + (out - x) / tan(a)
     ring = [
@@ -335,30 +410,46 @@ def _tooth_ring(p: SnapParams) -> Part:
         Line((out, p.tooth_z - dz_out), (out, p.tooth_z + dz_out)),
         Line((out, p.tooth_z + dz_out), (x, p.tooth_z + dz)),
     ]
-    return revolve(Plane.XZ * make_face(ring), Axis.Z)
+    return Pos(p.head_r - p.nose_r, 0, 0) * revolve(Plane.XZ * make_face(ring), Axis.Z)
+
+
+def _slot(p: SnapParams, beta: float) -> Part:
+    """One side (x < 0): the room around the arm, with a ceiling that only has straight edges over the arm."""
+    m, far = _room(p, beta), 100.0
+    behind = lambda z: _box((-far, far), (-far, far), (z, far))  # everything deeper than z
+    box = lambda x0, x1, z0, z1: m.plane * _box((x0, x1), (m.y0, m.y1), (z0, z1))
+    slot = box(m.slot_in, m.slot_x, -m.floor, m.ceiling) & behind(p.front_t)
+    if m.flat:  # the hole's end gets flat as well
+        end = _box((-m.slot_in - 0.1, 0.1), (-0.4 * p.opening_d, 0.4 * p.opening_d), (m.arm_z + m.ceiling - 0.6, m.arm_z + m.ceiling))
+        return slot + end
+    # for one layer, the hole is straight along the slot. Then it's round again, and the rest of the ceiling
+    # is laid on that layer
+    z0, z1 = m.ceiling - 0.05, m.ceiling + m.step
+    notch = box(min(m.slot_in, m.edge - 0.5), m.edge, z0, z1)
+    if p.beam:  # only a beam in that layer, open behind it
+        notch = notch + box(m.edge + p.beam, m.slot_x, z0, z1)
+    for i, edge in enumerate(m.edges[1:], 1):
+        notch = notch + box(-0.1, edge, z0, z1 + i * LAYER)
+    return slot + (notch & behind(p.front_t - (m.step + 0.001) * max(0.0, sin(radians(beta)))))
 
 
 def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
     """One side (x < 0): the .slot to cut away, and what stays in it: .arm, .bridge and .tooth."""
-    arms = _arm_plane(p, beta)
-    b, far = radians(beta), 100.0
-    x0, x1, h = p.arm_x, p.arm_x + p.arm_t, p.arm_h / 2
-    free_end, end_gap = -p.tooth_w / 2, p.gap_xy + 0.1
-    behind = lambda z: _box((-far, far), (-far, far), (z, far))  # everything deeper than z
-
-    slot_h = h + p.gap_z
-    slot = arms * _box((p.slot_in, p.slot_x), (free_end - end_gap, p.arm_l), (-slot_h, slot_h)) & behind(p.front_t)
+    m, far = _room(p, beta), 100.0
+    arms, h = m.plane, m.h
+    x0, x1 = p.arm_x, p.arm_x + p.arm_t
+    free_end = -p.tooth_w / 2
+    behind = lambda z: _box((-far, far), (-far, far), (z, far))
 
     # the arm: an outline with fillets at the root, extruded up. It goes 1 mm into the wall
     f, y_root = p.root_fillet, p.arm_l
     outline = Pos((x0 + x1) / 2, (free_end + y_root + 1) / 2) * Rectangle(p.arm_t, y_root + 1 - free_end)
     for x, s in ((x0, -1), (x1, 1)):
         outline += Pos(x + s * f / 2, y_root + (1 - f) / 2) * Rectangle(f, 1 + f) - Pos(x + s * f, y_root - f) * Circle(f)
-    gap = p.gap_xy * cos(b) + p.gap_front * abs(sin(b))  # to the front wall: beside it at 0, above it at ±90
-    arm = arms * extrude(Pos(0, 0, -h) * outline, amount=2 * h) & behind(p.front_t + gap)
+    arm = arms * extrude(Pos(0, 0, -h) * outline, amount=2 * h) & behind(p.front_t + m.front_gap)
 
     # the bridge: the arm's first layer goes on to the wall, so it doesn't start in mid-air
-    bridge = arms * _box((x0, x1), (free_end - end_gap - 1, 0), (-h, -h + p.bridge_t)) & behind(p.front_t - 0.05)
+    bridge = arms * _box((x0, x1), (m.y0 - 1, 0), (-h, -h + p.bridge_t)) & behind(p.front_t - 0.05)
 
     # the tooth: a piece of the ring. It starts above the bridge's layer and grows out of the arm at a
     # printable slope. Its top needs no slope
@@ -366,10 +457,10 @@ def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
     z_in = min(z_start + x0 * tan(radians(p.overhang)), h - 0.01)  # the slope's height at x_in
     x_in = x0 - (z_in - z_start) / tan(radians(p.overhang))
     section = Polygon((x1 - 0.1, h), (x_in, h), (x_in, z_in), (x0, z_start), (x1 - 0.1, z_start), align=None)
-    tooth = _tooth_ring(p) & arms * extrude(Plane.XZ * section, amount=p.tooth_w / 2, both=True) & behind(p.front_t + gap)
-    y_max = sqrt((p.opening_d / 2) ** 2 - p.slot_in**2) - p.gap_xy  # when tilted, its corners would touch the hole's wall
+    tooth = _tooth_ring(p) & arms * extrude(Plane.XZ * section, amount=p.tooth_w / 2, both=True) & behind(p.front_t + m.front_gap)
+    y_max = sqrt((p.opening_d / 2) ** 2 - m.slot_in**2) - p.gap_xy  # when tilted, its corners would touch the hole's wall
     tooth &= _box((-far, far), (-y_max, y_max), (-far, far))
-    return SimpleNamespace(slot=slot, arm=arm, bridge=bridge, tooth=tooth)
+    return SimpleNamespace(slot=_slot(p, beta), arm=arm, bridge=bridge, tooth=tooth)
 
 
 def _arm_h_needed(p: SnapParams, beta: float) -> float:
@@ -377,10 +468,9 @@ def _arm_h_needed(p: SnapParams, beta: float) -> float:
     bridge must not reach it. Checked at both ends of the face."""
     q, needed = p.profile(), 0.0
     for x, z in (q.arc_end, q.fillet_start):
-        depth = (z - _arm_z(p, beta)) * sin(radians(beta))  # how far below the arm's middle
-        if depth > 0:
-            needed = max(needed, 2 * (depth + (p.arm_x - x) * tan(radians(p.overhang)) + p.bridge_t))
-    return needed
+        depth = (z - _room(p, beta).arm_z) * sin(radians(beta))  # how far below the arm's middle
+        needed = max(needed, 2 * (depth + (p.arm_x - x + p.preload) * tan(radians(p.overhang)) + p.bridge_t))
+    return needed if beta > 0 else 0.0
 
 
 @lru_cache(maxsize=64)  # asking for the same socket again costs nothing
@@ -388,13 +478,14 @@ def _negative(p: SnapParams, beta: float) -> Part:
     """What to cut away: the pin's hole + 2 slots - (2 arms with their teeth and bridges)."""
     if not -90 <= beta <= 90:
         raise ValueError(f"snap fit: beta {beta} must be between -90 (opening down) and 90 (opening up)")
-    if (shift := _arm_z(p, beta) - p.tooth_z) > 0.15:
-        raise ValueError(f"snap fit: arm_h {p.arm_h} doesn't fit behind the front wall at beta {beta:g}: to_neck must be at least {p.to_neck + shift - 0.15:.2f}")
-    if (needed := _arm_h_needed(p, beta)) > p.arm_h + 1e-6:
-        raise ValueError(f"snap fit: arm_h {p.arm_h} must be at least {needed:.2f} at beta {beta:g}: the slope under the tooth cuts off the face that holds the pin")
+    if (needed := _arm_h_needed(p, beta)) > p.arm_height(beta) + 1e-6:
+        raise ValueError(f"snap fit: the arm's height {p.arm_height(beta):.2f} (arm_h, arm_h90) must be at least {needed:.2f} at beta {beta:g}: the slope under the tooth cuts off the face that holds the pin")
     side = _arm_parts(p, beta)
     cut = side.slot - [side.arm, side.bridge]
-    negative = _pocket(p, beta) + [cut, mirror(cut, Plane.YZ)]
+    hole, m = _pocket(p, beta), _room(p, beta)
+    if m.flat:
+        hole &= _box((-99, 99), (-99, 99), (-1, m.arm_z + m.ceiling))
+    negative = hole + [cut, mirror(cut, Plane.YZ)]
     return negative - [side.tooth, mirror(side.tooth, Plane.YZ)]
 
 
@@ -534,7 +625,7 @@ if __name__ == "__main__":
     objs, names = [], []
     for i, beta in enumerate((90, 45, 0, -45, -90)):  # in the printing direction, the pin above its socket
         joint, place = snapfit("M", beta), Pos(i * 15, 0, 0) * print_location(beta)
-        cut = _box((-20, 20), (-20, 20), (-20, 20)) & _arm_plane(joint.socket.p, beta).location * _box((-20, 20), (-20, 20), (-20, 0))
+        cut = _box((-20, 20), (-20, 20), (-20, 20)) & _room(joint.socket.p, beta).plane * _box((-20, 20), (-20, 20), (-20, 0))
         objs += [place * joint.socket, place * joint.pin, Pos(0, 15, 0) * place * (joint.socket & cut), Pos(0, 30, 0) * place * joint.socket_negative]
         names += [f"socket {beta}", f"pin {beta}", f"cut open {beta}", f"negative {beta}"]
     show(*objs, names=names)

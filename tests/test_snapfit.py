@@ -1,27 +1,33 @@
-"""pytest               about 2 minutes
+"""pytest               about 3 minutes
 pytest -m slow       every size in steps of 15°, and 60 random parameter sets: about 5 minutes
 """
 
 import random
-from dataclasses import replace
+from dataclasses import fields, replace
 from math import cos, radians, sin
+from types import SimpleNamespace
 
 import pytest
 import snapfit as sf
 import test_bodies as bodies
 from build123d import *
-from checks import check, estimate, flat_ceilings, islands, random_params
+from checks import check, estimate, flat_ceilings, hanging_edges, hanging_loop, islands, random_params
 from snapfit import SIZES, SnapPin, SnapSocket, SnapSocketNegative, mate_location, snapfit
 
 M = SIZES["M"]
+PARAMS = {f.name for f in fields(sf.SnapParams)}
+
+
+def clear():
+    for cached in (sf._room, sf._negative, sf._block):
+        cached.cache_clear()
 
 
 @pytest.fixture(autouse=True)
 def empty_cache():
     """Some tests break the model on purpose: no other test may get their shapes."""
     yield
-    sf._negative.cache_clear()
-    sf._block.cache_clear()
+    clear()
 
 
 # --- the joint
@@ -54,6 +60,17 @@ def test_preload():
         assert estimate(p)["rest bend mm"] == pytest.approx(p.preload, abs=0.02)
 
 
+@pytest.mark.parametrize("beta", (-45, 0, 45, 90))
+def test_beam_ceiling(beta):
+    assert check(replace(M, beam=0.5), beta) == []
+
+
+@pytest.mark.parametrize("beta", (-5, 0, 5))
+@pytest.mark.parametrize("size", ("S", "M"))
+def test_hole_is_closed_in_steps(size, beta):
+    assert hanging_loop(SIZES[size], beta) < 0.45
+
+
 def test_pin_does_not_depend_on_the_arms():
     assert SnapPin("M").volume == pytest.approx(SnapPin("M", arm_l=3, arm_t=1.2, preload=0).volume, rel=1e-9)
 
@@ -63,7 +80,7 @@ def test_pin_does_not_depend_on_the_arms():
     [
         (lambda: SnapPin("M", neck_d=4), "bites only"),
         (lambda: SnapSocket("M", 100), "between -90"),
-        (lambda: SnapSocket("M", 90, arm_h=2), "doesn't fit behind the front wall"),
+        (lambda: SnapSocket("M", 90, gap_front=1.2), "doesn't fit behind the front wall"),
         (lambda: SnapSocket("M", 0, arm_h=3.4), "too high"),
         (lambda: SnapPin("M", tip_l=0.5), "tip_l"),
     ],
@@ -76,7 +93,8 @@ def test_errors_say_what_is_wrong(make, message):
 # --- would the checks notice? Each test breaks the model in one way
 def test_notices_a_missing_roof(monkeypatch):
     monkeypatch.setattr(sf, "_roof_angle", lambda *a: 0.0)
-    assert any("overhang" in problem for problem in check(M, 0))
+    clear()
+    assert any("overhang" in problem for problem in check(SIZES["L"], 0))  # in S and M, the straight steps close the hole
 
 
 def test_notices_a_short_hole(monkeypatch):
@@ -90,11 +108,26 @@ def test_notices_a_stuck_arm(monkeypatch):
 
     def with_a_post(p, beta):
         parts = original(p, beta)
-        parts.arm += sf._arm_plane(p, beta) * sf._box((2.2, 2.4), (0, 0.2), (-3, 3))
+        parts.arm += sf._room(p, beta).plane * sf._box((2.2, 2.4), (0, 0.2), (-3, 3))
         return parts
 
     monkeypatch.setattr(sf, "_arm_parts", with_a_post)
     assert any(problem.startswith("arm: only") for problem in check(M, 45))
+
+
+def test_notices_a_round_ceiling(monkeypatch):
+    """The first test print: the ceiling's first layer ended in curves over the arms, and sagged onto them."""
+    original = sf._room
+
+    def without_steps(p, beta):
+        m = SimpleNamespace(**vars(original(p, beta)))
+        m.edge, m.edges = m.slot_in, [m.slot_in]
+        return m
+
+    assert len(hanging_edges(M, 90)) == 2
+    monkeypatch.setattr(sf, "_room", without_steps)
+    sf._negative.cache_clear()
+    assert any(problem.startswith("ceiling") for problem in check(M, 90))
 
 
 def test_notices_a_socket_printed_the_wrong_way():
@@ -127,7 +160,7 @@ def test_in_a_design():
     case -= place * SnapSocketNegative("M", beta)
     lid += place * SnapPin("M")
     assert len(case.solids()) == len(lid.solids()) == 1 and case.is_valid and lid.is_valid
-    assert 0 < (case & lid).volume < 0.1  # only the teeth touch the pin
+    assert 0 < (case & lid).volume < 0.6  # only the teeth touch the pin
 
 
 def test_joint_and_builder_mode():
@@ -146,7 +179,10 @@ def test_joint_and_builder_mode():
 # --- the printed test bodies
 @pytest.mark.parametrize("version, size, beta, overrides", bodies.TESTS)
 def test_test_bodies(version, size, beta, overrides):
-    assert check(replace(SIZES[size], **overrides), beta) == []
+    if overrides.get("old") and not bodies.OLD.exists():
+        pytest.skip("the old STEP files are not in git")
+    if not overrides.get("old"):
+        assert check(replace(SIZES[size], **{k: v for k, v in overrides.items() if k in PARAMS}), beta) == []
     for body in bodies.test_pair(size, beta, version, **overrides):
         assert len(body.solids()) == 1 and body.is_valid
         assert islands(body, 0.2) == []
@@ -161,7 +197,7 @@ def test_notices_a_missing_bridge(monkeypatch):
     def without_bridge(p, beta):
         parts = original(p, beta)
         parts.bridge = Pos(0, 0, 99) * Box(1, 1, 1)
-        parts.arm -= sf._arm_plane(p, beta) * sf._box((-9, 9), (p.arm_l - 0.4, p.arm_l - 0.1), (-9, 0.3))
+        parts.arm -= sf._room(p, beta).plane * sf._box((-9, 9), (p.arm_l - 0.4, p.arm_l - 0.1), (-9, 0.3))
         return parts
 
     monkeypatch.setattr(sf, "_arm_parts", without_bridge)

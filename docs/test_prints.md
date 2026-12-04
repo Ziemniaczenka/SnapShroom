@@ -2,32 +2,68 @@
 
 One row per version letter. The bodies come from `TESTS` in [tools/test_bodies.py](../tools/test_bodies.py). Marking: size, beta, version (`M-45A`).
 
-**What to note for each pair:** Do the arms move freely after the first click? Is the hold weak, good or too strong? After about 30 cycles: is there a gap, are the teeth worn or sheared, are the arms bent or stuck open?
+**What to note for each pair:** Is the click weak, good or too strong? After about 30 cycles: how much force is left, is there a gap, does it pivot, are the teeth worn or sheared? Only then the arms with tweezers, gently: do they move and spring back? (Not before the first click: nobody does that in normal use.)
 
 ## Plate A–D (Dec 3, 2026)
 
-Bambu Lab H2D, 0.4 mm nozzle, Bambu PETG Basic, 0.16 mm layers (first 0.2), Arachne, 2 walls, no supports.
+Bambu Lab H2D, 0.4 mm nozzle, Bambu PETG Basic, 0.2 mm layers, Arachne, 2 walls, no supports.
 
 Made from the table's M on that day: `opening_d=4, neck_d=3.3, to_neck=0.8, tip_l=1.6, arm_t=0.8, arm_h=1.4, arm_l=2.5, preload=0.08`. The bite is how far the arm bends when the head passes.
 
 | Version | Different from the table | Bite | Pull-out, estimated | Result |
 | --- | --- | --- | --- | --- |
-| A | – | 0.25 mm | 9 N | |
-| B | `preload=0`: the teeth don't press on the pin | 0.25 mm | 9 N | |
-| C | `neck_d=3.1` | 0.35 mm | 19 N | |
-| D | `neck_d=3.1, arm_h=2.0` (only beta 0) | 0.35 mm | 27 N | |
+| A | – | 0.25 mm | 9 N | 0: no click, holds only by friction. ±90: clicks, tight, but weak after 8–20 cycles, teeth slightly sheared. ±45: clicked about once, then weak, 0.5 mm gap and pivots |
+| B | `preload=0`: the teeth don't press on the pin | 0.25 mm | 9 N | 0: no click, falls out. 90: nice click, medium force at first, gap and pivot, gets weak like A |
+| C | `neck_d=3.1` | 0.35 mm | 19 N | 0: very little force, a lot of play. 90: like B |
+| D | `neck_d=3.1, arm_h=2.0` (only beta 0) | 0.35 mm | 27 N | 0: like C |
 
-The estimates are only good for comparing the versions.
+**Overall:** all much weaker than the old Fusion version. The old one also loses force in the first clicks, but then stays at a decent level.
 
-**The bridges are not all the same here.** They are 0.2 mm thick, and in 0.16 mm layers that becomes one or two layers, depending on the height:
+**Cause, checked with tweezers: the arms are fused to the case in all versions.** They only move with high force and then stay bent or stuck. Most likely the ceiling sagged onto them: there are only 1–2 layers of air above the arms, and the first layer of the ceiling has curved walls that hang in the air, which can't be pulled tight like a straight bridge. So these results say nothing about bite, preload or arm height, and the estimates (made for free arms) don't apply.
 
-| Bridge | Bodies |
+In 0.2 mm layers every bridge is exactly one layer. Also one layer only: the gap over the arms of the 90 bodies, and under the arms of A-90. If arms stick, look there first.
+
+## Plate E–R (results from Dec 4, 2026)
+
+What changed in E, F, G and N: more air (0.6–1.0 mm above the arms, 0.4–0.6 mm below), a ceiling that starts with straight bridges, teeth that fit the pin's head over their whole width, and a much bigger bite: 0.55 mm, like the old version. The hole is 0.6–1 mm wider than the old one (F at 90: 1.8 mm), but not deeper than the old one at 0 and ±90.
+
+| Version | What it is | Printed at |
+| --- | --- | --- |
+| E | the table's M on that day: `opening_d=4, neck_d=3.1, to_neck=0.8, tip_l=1.6, arm_t=0.8, arm_h=2.0, arm_h90=1.4, arm_l=2.5, preload=0.2` | 0, ±45, ±90 |
+| F | stronger arms: 1.0 thick at 0, 1.2 thick and 3.4 long at 90. The other ceiling: a beam beside the hole, then planks across the arms (`beam=0.5`) | 0, 90 |
+| G | `neck_d=3.3, preload=0.3`: pulls harder when closed, smaller click. Its pin is different | 0, 90 |
+| N | like E, but nothing above the arms. Socket only, with the pin of M0E | 0 |
+| R | the old Fusion M in the new test body, to compare | 0, 90 |
+
+| Body | Result |
 | --- | --- |
-| 1 layer | A-90, A45, A-45, B90, C0, D0 |
-| 2 layers (harder to break) | A0, A90, B0, C90 |
+| M0E | Clicks nicely, medium force. The arms move. Pushed with tweezers they stayed bent (pushed further than the pin does), bent back it works with less force. So no long test |
+| M0N | Works fine after a few tens of cycles. The arms can be watched: they use **less than half** of the gap to the side wall (0.85 mm, at the other angles 1.03). They bend, but also turn around their lower edge. The teeth sit close to the tip side of the groove and don't fill it: good, no gap and no pivot |
+| M0F | Like E and N, the ceiling is slightly cleaner. A few tens of cycles without a problem |
+| M0G | Slightly stronger than F and N at first, weaker than F after about 30 cycles. The arms move |
+| **M45E** | **The best one so far.** Nice medium click, over 50 cycles with only a slight drop, no gap |
+| M-45E | Loose, no click. One arm has blobs instead of a tooth, the other one springs a little |
+| M90E | No click, the teeth are shredded. But the arms move easily and spring back |
+| M90F | The opening didn't print cleanly. No click, the teeth got squished. The arms don't move |
+| M90G | Like M90E |
+| M-90E | Very light click, much too weak, but almost constant over many cycles. The teeth hardly stick out, the arms can't be seen |
+| M0R (old) | Much stronger first click, then one tooth sheared off: loose |
+| M90R (old) | Medium to high force. After a few uses a light pull opens a 0.5 mm gap and it pivots. After a few tens of cycles looser and weaker |
 
-Also one layer only: the gap over the arms of A90 and C90, and under the arms of A-90. If arms stick, look there first.
+**For all of them:** pulling straight is harder than prying at one wing. That's part of the design, and useful: many snap fits hold a part firmly, and it still comes off when they're pried open one by one (if the part bends a bit).
+
+**What we learned**
+
+- **The air and the straight ceilings work.** The arms move in M0E, M0N, M0G, M90E and M90G. Only M90F's don't: there the planks lie on beams of a single line, 5 mm long. At 90 the ceiling without a beam (E) is better.
+- **M-45E was a mistake in the model.** Between about -30 and -75 the bridge ended 0.2–0.4 mm before the arm, so the arm's first layer stopped in mid-air. The check only looked at the bridge's other end. (New on this plate: M-45A didn't have it.)
+- **At ±90 there's hardly any tooth.** The tooth follows the pin's groove, and at ±90 the groove is only a few layers high. Layers in which the tooth sticks out more than 0.5 mm: 8 at 0, 4 at 45, **3 at 90, 2 at -90**.
+- **At ±90 the arms give way along the pin.** There the pin pushes them up or down instead of towards their root. In a 3D calculation that's 3 times softer than at 0: the tooth is dragged along and tilts, instead of moving aside. (Calculated, not seen.)
+- **"Turning around the lower edge" is the bridge.** As long as it holds, the calculated arm is 4 times stiffer and tilts around it.
+- **More preload doesn't last** (G), and arms that are bent too far stay bent (M0E with tweezers). A wall close to the arm can prevent that.
+- **The force estimate is useless at ±90:** it knows nothing about layers, or arms that give way along the pin.
 
 ## Old Fusion 360 version
+
+Most of the old prototypes have fused arms too (0.2 mm of air above and below), in a few one or both arms move.
 
 What went wrong with it in use: teeth shear off (probably when the arms are too stiff), arms stay bent or get stuck open, and after many uses a gap of 0.5–1 mm along the pin.

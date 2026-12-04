@@ -1,6 +1,8 @@
 """Checks for snapfit.py: geometry, printability, and a rough force estimate.
 
     check(p, beta)        all problems of one joint, as text
+    hanging_edges(p, b)   the ceiling's first layer: its edges that hang over the arms
+    hanging_loop(p, b)    the ceiling's second layer: does the hole's wall have something to lie on?
     islands(body)         cuts a body into layers: does anything start in mid-air?
     estimate(p)           push-in and pull-out force, strain
 
@@ -28,7 +30,7 @@ def flat_ceilings(socket: Part, p: SnapParams, beta: float) -> tuple[float, floa
     """What the printer can't reach without support: total area (mm²), flattest slope (°), center.
 
     Looks at the mesh of the cut: every triangle that faces down and is flatter than p.overhang.
-    The slots' own ceilings (above and in front of an arm) are left out: they are short bridges.
+    The slots' own ceilings are left out: they are straight bridges (see hanging_edges).
     """
     up = np.array([0, cos(radians(beta)), -sin(radians(beta))])
     vertices, triangles = socket.tessellate(0.01, 0.1)
@@ -44,12 +46,45 @@ def flat_ceilings(socket: Part, p: SnapParams, beta: float) -> tuple[float, floa
     for axis in range(3):
         for limit in (tuple(bb.min)[axis], tuple(bb.max)[axis]):
             outside |= np.abs(t[:, :, axis] - limit).max(axis=1) < 1e-4
-    in_slot = np.abs(c[:, 0]) > p.slot_in - 1e-3
+    m = sf._room(p, beta)
+    in_slot = np.abs(c[:, 0]) > min(m.slot_in, m.edge - 0.5) - 1e-3
+    height = (c - np.array(tuple(m.plane.origin))) @ up
+    steps = [m.ceiling] if m.flat else [m.ceiling + m.step + i * sf.LAYER for i in range(1, len(m.edges))]
+    for z in steps:  # the hole's own flat end, or the straight steps that close it
+        in_slot |= np.abs(height - z) < 1e-3
     bad = (slope < p.overhang - 1.5) & ~outside & ~in_slot
     if not bad.any():
         return 0.0, 90.0, (0.0, 0.0, 0.0)
     center = (c[bad] * area[bad, None]).sum(axis=0) / area[bad].sum()
     return float(area[bad].sum()), float(slope[bad].min()), tuple(round(float(v), 2) for v in center)
+
+
+def hanging_edges(p: SnapParams, beta: float) -> list[tuple[float, float, float]]:
+    """The edges of the ceiling's first layer that hang over a slot: (length, how far from straight, how far
+    off the arm's direction in degrees). Straight and along the arm = a bridge that can be pulled tight."""
+    m = sf._room(p, beta)
+    front = p.front_t - m.step * max(0.0, sin(radians(beta))) + 0.02  # what's in front of it lies on the front wall
+    inside = lambda q: m.slot_in + 0.02 < abs(q.X) < m.slot_x - 0.02 and m.y0 + 0.02 < q.Y < m.y1 - 0.02
+    layer = (m.plane.location.inverse() * SnapSocket(p, beta)) & Plane.XY.offset(m.ceiling + m.step / 2) * Rectangle(50, 50)
+    found = []
+    for edge in layer.edges():
+        points = [edge.position_at(t) for t in np.linspace(0, 1, 41)]
+        points = [q for q in points if inside(q) and m.plane.from_local_coords(q).Z > front]
+        if len(points) > 2 and (line := points[-1] - points[0]).length > 0.3:
+            off = max((q - points[0]).cross(line).length / line.length for q in points)
+            found.append((line.length, off, abs(Vector(0, 1, 0).get_signed_angle(line, Vector(0, 0, 1))) % 180))
+    return found
+
+
+def hanging_loop(p: SnapParams, beta: float) -> float:
+    """How far the hole's walls in the ceiling's second layer hang over the edge of the first one (mm).
+    The 30° slope is 0.35. More than one line (0.45) = a loose loop right over the pin."""
+    m = sf._room(p, beta)
+    socket = m.plane.location.inverse() * SnapSocket(p, beta)
+    first, second = (socket & Plane.XY.offset(m.ceiling + (i + 0.5) * sf.LAYER) * Rectangle(50, 50) for i in (0, 1))
+    points = [e.position_at(t) for e in second.edges() for t in np.linspace(0, 1, 21)]
+    near = [q for q in points if abs(q.X) < m.slot_x and m.y0 < q.Y < m.y1]
+    return max((first.distance_to(q - Vector(0, 0, sf.LAYER)) for q in near), default=0.0)
 
 
 def self_crossing(shape: Part) -> bool:
@@ -82,16 +117,20 @@ def check(p: SnapParams, beta: float) -> list[str]:
     # (the walls = the block without the slots and the hole)
     slots = [side.slot, mirror(side.slot, Plane.YZ)]
     solid_walls = sf._block(p, beta) - sf._pocket(p, beta) - slots
-    free = sf._arm_plane(p, beta) * sf._box((-99, 99), (-99, p.arm_l - p.gap_xy - p.root_fillet), (-99, 99))
-    bridge_layer = sf._arm_plane(p, beta) * sf._box((-99, 99), (-99, 99), (-p.arm_h / 2, -p.arm_h / 2 + p.bridge_t))
+    m = sf._room(p, beta)
+    free = m.plane * sf._box((-99, 99), (-99, p.arm_l - p.gap_xy - p.root_fillet), (-99, 99))
+    bridge_layer = m.plane * sf._box((-99, 99), (-99, 99), (-m.h, -m.h + p.bridge_t))
     arm = ((side.arm + side.tooth) & free) - bridge_layer
-    need = min(p.gap_xy, p.gap_z, p.gap_front)
+    need = min(p.gap_xy, p.gap_bottom, p.gap_top, p.gap_front - sf.LAYER)
     if (d := arm.distance_to(solid_walls)) < need * 0.95:
         problems.append(f"arm: only {d:.3f} to the walls, {need:.3f} planned")
     bridge = side.bridge & side.slot
     if not bridge or bridge.distance_to(solid_walls) > 1e-4:
         problems.append("the bridge doesn't reach the wall")
 
+    for length, off, angle in hanging_edges(p, beta):
+        if off > 0.02 or min(angle, 180 - angle) > 1:
+            problems.append(f"ceiling: an edge of {length:.1f} hangs over the arm, {off:.2f} off straight, {angle:.0f} deg off the arm")
     area, slope, center = flat_ceilings(socket, p, beta)
     if area > 3.2:  # up to a Ø2 spot: bridges fine
         problems.append(f"overhang: {area:.1f} mm2 too flat, down to {slope:.0f} deg, around {center}")
@@ -144,14 +183,23 @@ def islands(body: Part, layer: float = 0.2, first: float | None = None, per_mm: 
 
 
 # %% Force: a rough estimate. Good for comparing two designs, NOT for the real number
-def estimate(p: SnapParams, modulus: float = 2000.0, friction: float = 0.3) -> dict[str, float]:
-    """Push-in and pull-out force (N), strain (%) at the arm's root. Defaults: PETG.
+def bending(x: np.ndarray, p: SnapParams, beta: float, modulus: float, limit: float) -> np.ndarray:
+    """Force at the tooth when the arm is bent by x for the first time. Above `limit` (MPa) the plastic gives in."""
+    h, t, length = p.arm_height(beta), p.arm_t, p.arm_l
+    stiffness = modulus * h * t**3 / (4 * length**3)
+    first = limit * h * t**2 / (6 * length)  # here the root's surface starts to give in
+    f = np.linspace(1, 1.4999, 2000)
+    beyond = np.interp(x * stiffness / first, (5 - (3 + f) * np.sqrt(3 - 2 * f)) / f**2, f)
+    return np.where(x * stiffness <= first, x * stiffness, first * beyond)
+
+
+def estimate(p: SnapParams, beta: float = 0, modulus: float = 2000.0, limit: float = 50.0, friction: float = 0.3) -> dict[str, float]:
+    """Push-in and pull-out force (N), for arms that move freely. Defaults: PETG.
 
     The pin's and the tooth's profile are rigid, the arm is a beam fixed at its root. For every position
     of the pin: how far is the arm pushed out, and how steep is the contact there?
-    Strain: the less, the longer the joint stays tight. The old Fusion M, with the same formula: 10 %
-    (horizontal) and 4.5 % (vertical). A 3D calculation of 4 sockets gave the same stiffness (within 11 %)
-    and about 2/3 of this strain. PETG starts to stay bent at roughly 4 % real strain.
+    "first": a new joint. "later": the arm stays bent a bit after the first click and works in what's left.
+    A 3D calculation of 4 sockets gave the same stiffness (within about 20 %). Wear and printing errors are not in it.
     """
     q, step = p.profile(), 0.001
     z = np.arange(0, q.z_tip + 1, step)
@@ -173,27 +221,31 @@ def estimate(p: SnapParams, modulus: float = 2000.0, friction: float = 0.3) -> d
     r, dz = p.groove_r - p.tooth_gap, np.abs(z - p.tooth_z)
     tooth = np.where(
         dz <= r * sin(q.alpha),
-        cx - np.sqrt(np.clip(r**2 - dz**2, 0, None)),
-        cx - r * cos(q.alpha) + (dz - r * sin(q.alpha)) / tan(q.alpha) if q.alpha < radians(89) else 99.0,
+        p.nose_r + r - np.sqrt(np.clip(r**2 - dz**2, 0, None)),
+        p.nose_r + r - r * cos(q.alpha) + (dz - r * sin(q.alpha)) * tan(q.alpha) if q.alpha < radians(89) else 99.0,
     )
     # pull the pin out step by step: x = how far the arm is pushed out
     moves = range(0, int((q.z_tip - p.tooth_z + 1) / step), 5)
     x = np.array([max(0.0, float((np.append(pin[m:], np.zeros(m)) - tooth).max())) for m in moves])
     slope = np.gradient(x, 5 * step)
-    stiffness = modulus * p.arm_h * p.arm_t**3 / (4 * p.arm_l**3)
-    force = lambda s: 2 * stiffness * x * (s + friction) / np.clip(1 - friction * s, 0.05, None)
+    stiffness = modulus * p.arm_height(beta) * p.arm_t**3 / (4 * p.arm_l**3)
+    most = float(bending(x.max(), p, beta, modulus, limit))
+    stays = float(x.max()) - most / stiffness  # bent after the first click
+    later = np.clip(x - stays, 0, None)
+    axial = lambda side, s: float((2 * side * (s + friction) / np.clip(1 - friction * s, 0.05, None)).max())
     return {
         "stiffness N/mm": stiffness,
         "rest bend mm": float(x[0]),
         "max bend mm": float(x.max()),
-        "push in N": float(force(-slope).max()),
-        "pull out N": float(force(slope).max()),
-        "strain %": 150 * p.arm_t * float(x.max()) / p.arm_l**2,
+        "stays bent mm": stays,
+        "first push in N": axial(bending(x, p, beta, modulus, limit), -slope),
+        "later push in N": axial(stiffness * later, -slope),
+        "later pull out N": axial(stiffness * later, slope),
     }
 
 
-def print_estimates(rows: dict[str, SnapParams]) -> None:
-    table = {name: estimate(p) for name, p in rows.items()}
+def print_estimates(rows: dict[str, SnapParams], beta: float = 0) -> None:
+    table = {name: estimate(p, beta) for name, p in rows.items()}
     print("".ljust(16) + "".join(name.rjust(12) for name in table))
     for key in next(iter(table.values())):
         print(key.ljust(16) + "".join(f"{row[key]:.2f}".rjust(12) for row in table.values()))
@@ -209,10 +261,11 @@ def random_params(rng: random.Random) -> SnapParams:
             p = replace(
                 base, opening_d=scale("opening_d"), neck_d=scale("neck_d"), to_neck=scale("to_neck", 0.9, 1.6), tip_l=scale("tip_l"), lead_in=scale("lead_in", 0.6, 2),
                 front_t=scale("front_t"), groove_r=scale("groove_r", 0.6, 1.5), release_angle=rng.uniform(30, 90), head_fillet=scale("head_fillet", 0.3, 2),
-                arm_t=scale("arm_t"), arm_h=scale("arm_h"), arm_l=scale("arm_l"), tooth_w=scale("tooth_w"), root_fillet=scale("root_fillet", 0.3, 2),
-                overhang=rng.uniform(20, 50),
+                arm_t=scale("arm_t"), arm_h=scale("arm_h"), arm_h90=scale("arm_h90"), arm_l=scale("arm_l"), tooth_w=scale("tooth_w"),
+                root_fillet=scale("root_fillet", 0.3, 2), preload=scale("preload", 0, 1.5), gap_top=scale("gap_top", 0.6, 1.2),
+                gap_bottom=scale("gap_bottom", 0.6, 1.2), gap_front=scale("gap_front", 0.7, 1.3), beam=rng.choice([0, 0.5]), overhang=rng.uniform(20, 50),
             )  # fmt: skip
-            if sf._arm_h_needed(p, 90) <= p.arm_h and sf._arm_z(p, 90) - p.tooth_z <= 0.15:
+            if all(sf._arm_h_needed(p, beta) <= p.arm_height(beta) for beta in range(-90, 91, 5)):  # _room() raises if it doesn't fit
                 return p
         except ValueError:
             continue
@@ -220,9 +273,10 @@ def random_params(rng: random.Random) -> SnapParams:
 
 # %% By hand: the sizes, and a joint of your own
 if __name__ == "__main__":
-    mine = replace(SIZES["M"], neck_d=3.1)
-    print_estimates({**SIZES, "mine": mine})
+    mine = replace(SIZES["M"], arm_t=1.0)
     for beta in (0, 90):
+        print(f"beta {beta}")
+        print_estimates({**SIZES, "mine": mine}, beta)
         print(f"mine at beta {beta}:", check(mine, beta) or "ok")
 
 # %%

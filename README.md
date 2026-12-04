@@ -17,13 +17,14 @@ case -= place * SnapSocketNegative("M", beta=beta)
 lid += place * SnapPin("M")
 ```
 
-**Status:** the geometry is tested, the sizes are not. The first test prints are running, see [docs/test_prints.md](docs/test_prints.md).
+**Status:** the geometry is tested, the sizes are not. In the first test print the arms stuck to the case, the second one is ready to print: see [docs/test_prints.md](docs/test_prints.md).
 
 ## How it works
 
 - **The arms always lie flat when printing,** so they bend within the layers. Only the opening and the teeth turn with `beta`, the printing angle: 90 = opening up, 0 = sideways, -90 = on the build plate.
 - **The teeth rest on the slope under the pin's head** and press a little. That pulls the pin in.
 - **Each arm starts on a bridge,** one thin layer that reaches the wall. The bridges break the first time you put the pin in.
+- **The ceiling over the arms starts with straight bridges.** Curved lines in the air sag, and then the arms stick to the ceiling. There are 3–5 layers of air as well.
 - **The pin is the same for every `beta`.** It may need supports when it doesn't stand upright.
 
 ## What you get

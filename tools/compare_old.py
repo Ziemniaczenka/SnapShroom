@@ -14,28 +14,22 @@ Cells: Setup → Numbers → M horizontal (2) → M vertical (2) → S → L →
 """
 
 # %% Setup
-import importlib
+import sys
 from pathlib import Path
 
 from build123d import *
 from ocp_vscode import Camera, show
 
-import snapfit
+if (folder := str(Path(__file__).resolve().parent)) not in sys.path:  # for test_bodies.py
+    sys.path.insert(0, folder)
+from test_bodies import old_bodies  # noqa: E402  (it also reloads snapfit: the console keeps the OLD module)
 
-importlib.reload(snapfit)  # the console keeps the OLD module until you reload it
 from snapfit import SIZES, SnapPin, SnapSocket, SnapSocketNegative  # noqa: E402
-
-OLD = Path(__file__).resolve().parents[1] / "reference"
-FILES = {"S": "Small", "M": "Medium", "L": "Large"}
-if "old_bodies" not in globals():
-    old_bodies = {}  # loaded STEP files stay in the console
 
 
 def old(size: str, kind: str) -> tuple[Solid, Solid, Solid]:
     """(socket, pin, negative) from the Fusion export. kind: "Horizontal" or "Vertical"."""
-    if (size, kind) not in old_bodies:
-        old_bodies[size, kind] = tuple(import_step(OLD / f"{kind}_{FILES[size]}.step").solids())
-    return old_bodies[size, kind]
+    return old_bodies(size, 0 if kind == "Horizontal" else 90)
 
 
 def cut_view(objs: list, names: list, colors: list, alphas: list, axis: str, at: float) -> None:
@@ -87,7 +81,7 @@ def numbers() -> None:
         p = SIZES[size]
         rows = [
             ("old", old(size, kind)[2], old(size, kind)[1], (t, h, length, bend)),
-            ("new", SnapSocketNegative(size, beta, mode=Mode.ADD), SnapPin(size), (p.arm_t, p.arm_h, p.arm_l, p.bite)),
+            ("new", SnapSocketNegative(size, beta, mode=Mode.ADD), SnapPin(size), (p.arm_t, p.arm_height(beta), p.arm_l, p.bite)),
         ]
         for name, negative, pin, (t, h, length, bend) in rows:
             room, pin_l = negative.bounding_box().size, pin.bounding_box().max.Z
@@ -131,6 +125,6 @@ if __name__ == "__main__":
 
 # %% Your own: any parameter, to see what it changes
 if __name__ == "__main__":
-    side_by_side("M", "Horizontal", arm_l=3.4, neck_d=3.1)
+    side_by_side("M", "Horizontal", arm_l=3.0, arm_t=1.0)
 
 # %%

@@ -4,6 +4,10 @@
     SnapTestPin("M", beta=45, version="A")       its pin, with the same marking
     test_pair("M", 45, "A", arm_l=3)             both, turned the way they're printed, side by side
 
+Instead of values, two special bodies:
+    old=True        the old Fusion socket or pin (needs reference/, not in git). beta 0 = "horizontal", 90 = "vertical"
+    ceiling=False   everything above the arms is missing: you can watch them. Only beta 0. No pin: use another one
+
 THE TEST PLATE: the TESTS list. One row = one printed pair. Give every set of values its own version
 and write it down in docs/test_prints.md: it's the only thing that tells two printed blocks apart.
 Short versions (a letter) make a big marking that prints well.
@@ -17,7 +21,8 @@ Cells: Setup → The bodies → The test plate → Preview → Export.
 # %% Setup
 import importlib
 import sys
-from math import cos, radians, sin, tan
+from functools import lru_cache
+from math import ceil, cos, radians, sin, tan
 from pathlib import Path
 
 from build123d import *
@@ -36,6 +41,14 @@ WING_T = 2.5  # thickness of the wings and the pin's plate
 FINGER = 3.5  # from the mating face to the wings: room for your nails
 WALL = 1.2  # around the socket
 ENGRAVE = 0.4  # depth of the marking
+OLD = HERE.parent / "reference"
+
+
+@lru_cache
+def old_bodies(size: str, beta: float) -> tuple[Solid, Solid, Solid]:
+    """(socket, pin, negative) from the Fusion export."""
+    name = {0: "Horizontal", 90: "Vertical"}[beta] + "_" + {"S": "Small", "M": "Medium", "L": "Large"}[size]
+    return tuple(import_step(OLD / f"{name}.step").solids())
 
 
 # %% The bodies
@@ -65,18 +78,25 @@ class SnapTestSocket(BasePartObject):
         beta: float = 0.0,
         version: str = "A",
         *,
+        old: bool = False,
+        ceiling: bool = True,
         rotation: RotationLike = (0, 0, 0),
         align: Align | tuple[Align, Align, Align] | None = None,
         mode: Mode = Mode.ADD,
         **overrides: float,
     ):
         negative = SnapSocketNegative(variant, beta, mode=Mode.ADD, **overrides)
-        p, to_print = negative.p, print_location(beta)
+        p, to_print, arm = negative.p, print_location(beta), snapfit._room(negative.p, beta)
+        if old:
+            negative = old_bodies(variant, beta)[2]
+        if not ceiling and beta:
+            raise ValueError("test body: ceiling=False only makes sense at beta 0")
         if -90 < beta < p.overhang - 90:
             raise ValueError(f"test body: at beta {beta:g} the block's own face is too flat to print. Use -90, or {p.overhang - 90:g} and more")
 
         # seen from the side (XZ): the core, and the wings. Opening down: their underside is a slope
-        core, outer = p.slot_x + WALL, max(GRIP_W / 2, p.slot_x + WALL + 3)
+        core = negative.bounding_box().max.X + WALL
+        outer = max(GRIP_W / 2, core + 3)
         slope = (outer - core) * tan(radians(p.overhang)) if beta < p.overhang - 90 else 0.0
         depth = max(FINGER + slope + WING_T, negative.bounding_box().max.Z + WALL)
         c = 0.8  # chamfer on the wings' corners
@@ -89,6 +109,11 @@ class SnapTestSocket(BasePartObject):
         back = (to_print * (Pos(0, 0, depth) * Rectangle(1, 6))).bounding_box()
         y = (min(around.min.Y - WALL, back.min.Y), max(around.max.Y + WALL, back.max.Y))
         z = (min(around.min.Z - WALL, back.min.Z), max(around.max.Z + WALL, back.max.Z))
+        if beta > -90:  # the arms' underside is a whole number of layers above the bed
+            under = (to_print * arm.plane.location).position.Z - arm.h
+            z = (under - snapfit.LAYER * ceil((under - z[0]) / snapfit.LAYER - 1e-6), z[1])
+        if not ceiling:
+            z = (z[0], arm.ceiling - snapfit.LAYER)
         if -90 < beta < 0:  # the mating face leans forward: make the block longer until it stands safely
             y = (y[0], _standing_length(beta, y, z))
         outline = Pos(0, sum(y) / 2) * Rectangle(2 * outer, y[1] - y[0])
@@ -128,6 +153,7 @@ class SnapTestPin(BasePartObject):
         beta: float = 0.0,  # only for the marking: which socket it belongs to
         version: str = "A",
         *,
+        old: bool = False,
         rotation: RotationLike = (0, 0, 0),
         align: Align | tuple[Align, Align, Align] | None = None,
         mode: Mode = Mode.ADD,
@@ -135,7 +161,9 @@ class SnapTestPin(BasePartObject):
     ):
         pin = SnapPin(variant, **overrides)
         p = pin.p
-        width, height = max(GRIP_W, 2 * (p.slot_x + WALL + 3)), max(8.0, p.opening_d + 4)
+        if old:
+            pin = old_bodies(variant, beta)[1]
+        width, height = GRIP_W, max(8.0, p.opening_d + 4)
         outline = chamfer(Rectangle(width, height).vertices(), 0.8)
         body = extrude(outline, amount=-WING_T) + pin
         text = _marking(_name(variant, beta, version), width - 2.4, height - 1.6)
@@ -167,26 +195,29 @@ def _on_bed(body: Part, turn: Location, x: float = 0, y: float = 0) -> Part:
 
 def test_pair(variant: str | SnapParams, beta: float, version: str, x: float = 0, y: float = 0, **overrides: float) -> list[Part]:
     """Socket and pin as they are printed: the pin in front of the socket, standing upright."""
-    socket = SnapTestSocket(variant, beta, version, **overrides)
-    pin = SnapTestPin(variant, beta, version, **overrides)
-    return [_on_bed(socket, print_location(beta), x, y + 10), _on_bed(pin, Location(), x, y - 5)]
+    socket = _on_bed(SnapTestSocket(variant, beta, version, **overrides), print_location(beta), x, y + 10)
+    if not overrides.get("ceiling", True):
+        return [socket]
+    return [socket, _on_bed(SnapTestPin(variant, beta, version, **overrides), Location(), x, y - 5)]
 
 
 # %% The test plate: one row = one printed pair (version, size, beta, values that differ from the table)
-LOOSE = dict(preload=0)  # the teeth only touch the pin, they don't press. Is pre-tension worth it?
-BITE = dict(neck_d=3.1)  # the teeth go 0.35 deep instead of 0.25: holds harder, but wears faster?
-STRONG = dict(neck_d=3.1, arm_h=2.0)  # and higher arms, like the old horizontal M. Only fits at beta 0
+STRONG = dict(arm_t=1.0, beam=0.5)  # thicker arms, and the other ceiling: laid across the arms, on a beam
+STRONG_90 = dict(arm_t=1.2, arm_l=3.4, beam=0.5)  # at 90 a longer arm costs no depth
+PULL = dict(neck_d=3.3, preload=0.3)  # bends as far as E, but more of it stays when closed: pulls harder, smaller click
 TESTS: list[tuple[str, str, float, dict]] = [
-    ("A", "M", 0, {}),
-    ("A", "M", 90, {}),
-    ("A", "M", -90, {}),
-    ("A", "M", 45, {}),
-    ("A", "M", -45, {}),
-    ("B", "M", 0, LOOSE),
-    ("B", "M", 90, LOOSE),
-    ("C", "M", 0, BITE),
-    ("C", "M", 90, BITE),
-    ("D", "M", 0, STRONG),
+    ("E", "M", 0, {}),
+    ("E", "M", 90, {}),
+    ("E", "M", -90, {}),
+    ("E", "M", 45, {}),
+    ("E", "M", -45, {}),
+    ("F", "M", 0, STRONG),
+    ("F", "M", 90, STRONG_90),
+    ("G", "M", 0, PULL),
+    ("G", "M", 90, PULL),
+    ("N", "M", 0, dict(ceiling=False)),  # use the pin of M0E
+    ("R", "M", 0, dict(old=True)),
+    ("R", "M", 90, dict(old=True)),
 ]
 
 
@@ -194,6 +225,9 @@ def test_plate(tests: list[tuple[str, str, float, dict]] = TESTS, columns: int =
     """All pairs on the build plate, ready for the slicer."""
     bodies = []
     for i, (version, size, beta, overrides) in enumerate(tests):
+        if overrides.get("old") and not OLD.exists():
+            print(f"{size}{beta}{version} left out: the old STEP files are missing (reference/)")
+            continue
         bodies += test_pair(size, beta, version, x=(i % columns) * 24, y=-(i // columns) * 34, **overrides)
     return Compound(label="snapfit test plate", children=bodies)
 
