@@ -1,4 +1,4 @@
-"""pytest               about 3 minutes
+"""pytest               about 4 minutes
 pytest -m slow       every size in steps of 15°, and 60 random parameter sets: about 5 minutes
 """
 
@@ -12,7 +12,7 @@ import snapfit as sf
 import test_bodies as bodies
 from build123d import *
 from checks import check, estimate, flat_ceilings, hanging_edges, hanging_loop, islands, random_params
-from snapfit import SIZES, SnapPin, SnapSocket, SnapSocketNegative, mate_location, snapfit
+from snapfit import SIZES, SnapDoublePin, SnapPin, SnapSocket, SnapSocketNegative, mate_location, snapfit
 
 M = SIZES["M"]
 PARAMS = {f.name for f in fields(sf.SnapParams)}
@@ -60,9 +60,23 @@ def test_preload():
         assert estimate(p)["rest bend mm"] == pytest.approx(p.preload, abs=0.02)
 
 
-@pytest.mark.parametrize("beta", (-45, 0, 45, 90))
-def test_beam_ceiling(beta):
-    assert check(replace(M, beam=0.5), beta) == []
+@pytest.mark.parametrize("beta, values", [(0, dict(beam=0)), (-30, {}), (30, {}), (60, dict(rib=0.2)), (90, dict(rib=0.2)), (-90, dict(rib=0.2))])
+def test_beam_and_rib(beta, values):
+    """Both are only there at some angles: the sizes' own tests don't see every case."""
+    p = replace(M, **values)
+    assert check(p, beta) == []
+    assert bool(sf._arm_parts(p, beta).rib) == (p.rib > 0)
+
+
+def test_double_pin():
+    """It sits in both sockets like a normal pin does, and the teeth don't notice its flat side."""
+    pin, socket = SnapDoublePin("M"), SnapSocket("M", 0)
+    normal = (SnapPin("M") & socket).volume
+    for side in (socket, mirror(socket, Plane.XY)):
+        assert (pin & side).volume == pytest.approx(normal, rel=1e-3)
+    assert pin.is_valid and len(pin.solids()) == 1
+    bottom = pin.faces().sort_by(Axis.Y)[0]
+    assert bottom.geom_type == GeomType.PLANE and bottom.area > 8
 
 
 @pytest.mark.parametrize("beta", (-5, 0, 5))
@@ -83,6 +97,8 @@ def test_pin_does_not_depend_on_the_arms():
         (lambda: SnapSocket("M", 90, gap_front=1.2), "doesn't fit behind the front wall"),
         (lambda: SnapSocket("M", 0, arm_h=3.4), "too high"),
         (lambda: SnapPin("M", tip_l=0.5), "tip_l"),
+        (lambda: SnapPin("M", gap_side=0.5), "so far the arm bends"),
+        (lambda: SnapPin("M", rib=0.1), "rib"),
     ],
 )
 def test_errors_say_what_is_wrong(make, message):
@@ -128,6 +144,20 @@ def test_notices_a_round_ceiling(monkeypatch):
     monkeypatch.setattr(sf, "_room", without_steps)
     sf._negative.cache_clear()
     assert any(problem.startswith("ceiling") for problem in check(M, 90))
+
+
+def test_notices_a_short_bridge(monkeypatch):
+    """The second test print: near -45 the bridge didn't reach all the way, and the arm's first layer stopped in mid-air."""
+    original = sf._arm_parts
+
+    def short(p, beta):
+        parts = original(p, beta)
+        parts.bridge &= sf._room(p, beta).plane * sf._box((-9, 9), (-9, 0), (-9, 9))
+        return parts
+
+    monkeypatch.setattr(sf, "_arm_parts", short)
+    for beta in (0, -45, 90):
+        assert any("bridge" in problem for problem in check(M, beta))
 
 
 def test_notices_a_socket_printed_the_wrong_way():

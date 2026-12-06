@@ -50,7 +50,7 @@ What changed in E, F, G and N: more air (0.6–1.0 mm above the arms, 0.4–0.6 
 | M0R (old) | Much stronger first click, then one tooth sheared off: loose |
 | M90R (old) | Medium to high force. After a few uses a light pull opens a 0.5 mm gap and it pivots. After a few tens of cycles looser and weaker |
 
-**For all of them:** pulling straight is harder than prying at one wing. That's part of the design, and useful: many snap fits hold a part firmly, and it still comes off when they're pried open one by one (if the part bends a bit).
+**For all of them:** pulling straight is harder than prying, over a wing or over the long edge. That's part of the design, and useful: many snap fits hold a part firmly, and it still comes off when they're pried open one by one (if the part bends a bit).
 
 **What we learned**
 
@@ -61,6 +61,63 @@ What changed in E, F, G and N: more air (0.6–1.0 mm above the arms, 0.4–0.6 
 - **"Turning around the lower edge" is the bridge.** As long as it holds, the calculated arm is 4 times stiffer and tilts around it.
 - **More preload doesn't last** (G), and arms that are bent too far stay bent (M0E with tweezers). A wall close to the arm can prevent that.
 - **The force estimate is useless at ±90:** it knows nothing about layers, or arms that give way along the pin.
+
+## Plate H–V (results from Dec 6, 2026)
+
+Two files in `out/`: `test_plate_HJKD` with the pairs, and `test_plate_WV` with the sockets that have windows. Print the second one in a bright color, for macro photos. The double pins get a brim from the slicer: cut it off.
+
+New in all of them, compared to E:
+
+- **The bridge is complete again** at -30 to -75.
+- **The bridge is a single line** (0.5 mm wide) from the root to the wall, and the arm's two lines are printed on top of it. It's the arm's lowest layer, so the socket isn't deeper. It should break sooner than the two lines of E, and then the arm bends instead of turning around it.
+- **The side wall is closer:** 0.6 mm instead of 0.85–1.03, to stop the arm before it stays bent. The hole is 6.9 mm wide at every angle.
+- **At ±90 the arms are as high as at 0** (2.0 instead of 1.4 mm): half as soft along the pin. The socket is 3.8 mm deep there (old: 4.4).
+- **At 0 the ceiling is the one from F** (a beam, then planks across).
+
+| Version | What it is | Printed at | Pin |
+| --- | --- | --- | --- |
+| H | the table's M: `opening_d=4, neck_d=3.1, to_neck=0.8, tip_l=1.6, arm_t=0.8, arm_h=2.0, arm_h90=2.0, arm_l=2.5, preload=0.2, gap_side=0.6, bridge_w=0.5, beam=0.5` | 0, ±45, ±90 | same as E |
+| J | H with a rib under the arm's free end, one layer below it (`rib=0.2`): the pin can't push the arm down. That happens when plugging in at 90, and when pulling out at -90 | ±90 | same as E |
+| K | J with a bigger groove and tooth: `groove_r=0.55, to_neck=1.0, tip_l=1.7`. Layers with a strong tooth: 4 instead of 3 at 90, 3 instead of 2 at -90. No rib at 0 | 0, ±90 | **its own,** 0.3 longer |
+| D | two sockets like M0H, connected by a loose double pin (`SnapDoublePin`). One pin is a spare | 0 | double |
+| W | H with windows: look at the arms from above, at 45 and 90 from below | 0, ±45, ±90 | use H's |
+| V | K with windows. At 90 the rib is the bar that crosses the windows | 0, ±90 | use K's |
+
+**What to look at**
+
+- H at -45: does it work now?
+- ±90: H, J or K? In the windows: do the arms move aside, or down? Is the arm stuck to the rib?
+- All windows: does the arm touch the side wall when the head passes? Is the bridge broken after the first click, and where?
+- D: is it looser than M0H? Which socket keeps the pin? Plug the pin in with its flat side towards the top or the bottom of the print, not towards the wings: the arms would only touch the flat side. Does it turn by itself?
+
+| Body | Result |
+| --- | --- |
+| M0H | Medium force at first, then light, the teeth slightly damaged. After that consistent over many cycles |
+| M45H | Like M0H, slightly stronger at first and after use |
+| M-45H | Like M45H |
+| **M90H** | **Destroyed at the first push:** one tooth smeared, maybe the whole arm bent |
+| M-90H | Medium+ at first, stays slightly stronger than the 45 ones |
+| **M90J** | **Like M90H** |
+| M-90J | Works, slightly weaker than M-90H (maybe just scatter) |
+| **M0K** | **Medium+ at first, drops only very slightly. Great** |
+| **M90K** | **Works great,** medium force |
+| **M-90K** | **Works,** slightly weaker: medium- |
+| M0D | Works, but light |
+| M90W, M90V | One arm turns and bends aside, out of the way: doesn't work |
+| M-90W, M-90V | Don't have that problem |
+| M0W, M45W, M-45W, M0V | Not noted yet |
+
+All H except M90H work over many cycles.
+
+**What we learned**
+
+- **-45 works now** (M-45H like M45H): it really was the bridge.
+- **-90 works in every version,** E didn't. The difference: arms 2.0 high instead of 1.4, the closer side wall, the bridge of one line.
+- **At 90 only K works.** The rib alone (J) doesn't help; K has the rib and a bigger tooth that sits 0.2 deeper.
+- **Why 90 is different from -90** (from the windows and the geometry; not proven yet): the bridge is always the arm's lowest layer. At -90 the tooth is at the arm's lower edge, next to the bridge, so the pin pushes the arm aside. At 90 the tooth is at the upper edge, 1.7 mm away from the bridge, and the pin pushes it down. Then the arm twists around its lower edge instead of bending: what M90W and M90V show. In H the tooth is even cut flat by the arm's upper edge. K's tooth is lower and rounder.
+- **The windows at 90 change the socket:** from below they take away the floor under the arm and a part of the hole's wall. Even K fails then (M90V), while M90K works. So at 90 they show the failure, but not whether a version works.
+- **The bigger tooth lasts longer** at 0 too: M0K keeps its force, M0H gets light and its teeth wear.
+- **The double pin is light.** Its sockets are H's, and M0H gets light as well. The pin is printed lying: is that weaker? Plate 4 tests both.
 
 ## Old Fusion 360 version
 

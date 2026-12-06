@@ -17,13 +17,14 @@ case -= place * SnapSocketNegative("M", beta=beta)
 lid += place * SnapPin("M")
 ```
 
-**Status:** the geometry is tested, the sizes are not. In the first test print the arms stuck to the case, the second one is ready to print: see [docs/test_prints.md](docs/test_prints.md).
+**Status:** size M works at 0, ±45 and -90. At 90 only a version with a bigger tooth and a longer pin works so far; the next test plate tries that tooth with the short pin. S and L were never printed. See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
 
 ## How it works
 
 - **The arms always lie flat when printing,** so they bend within the layers. Only the opening and the teeth turn with `beta`, the printing angle: 90 = opening up, 0 = sideways, -90 = on the build plate.
 - **The teeth rest on the slope under the pin's head** and press a little. That pulls the pin in.
-- **Each arm starts on a bridge,** one thin layer that reaches the wall. The bridges break the first time you put the pin in.
+- **Each arm is built on a bridge,** a single line from its root to the wall. The bridges should break the first time you put the pin in.
+- **The side wall stops the arm** just behind its furthest position, so it can't be bent too far.
 - **The ceiling over the arms starts with straight bridges.** Curved lines in the air sag, and then the arms stick to the ceiling. There are 3–5 layers of air as well.
 - **The pin is the same for every `beta`.** It may need supports when it doesn't stand upright.
 
@@ -32,6 +33,7 @@ lid += place * SnapPin("M")
 | | |
 | --- | --- |
 | `SnapPin("M")` | the pin: add it to a part |
+| `SnapDoublePin("M")` | a loose pin for two sockets, when neither part can have a pin. Printed lying on its flat side |
 | `SnapSocketNegative("M", beta)` | subtract it from a part: that makes the socket |
 | `SnapSocket("M", beta)` | a block with the socket and the thinnest walls: is there enough room in your part? |
 | `snapfit("M", beta)` | all three |
@@ -53,12 +55,12 @@ pip install -e path/to/snapfit
 
 ```
 pip install -e ".[test,tools]"
-pytest              about 3 minutes
+pytest              about 4 minutes
 pytest -m slow      every angle and 60 random parameter sets, about 8 minutes
 ```
 
 | | |
 | --- | --- |
-| `tools/test_bodies.py` | pairs to print and pull apart, with a marking (size, beta, version) |
+| `tools/test_bodies.py` | pairs to print and pull apart, with a marking (size, beta, version). Also with windows, to watch the arms |
 | `tools/compare_old.py` | the new sockets next to the old Fusion 360 ones (needs `reference/`, not in git) |
 | `tests/checks.py` | geometry, overhangs, layers, and a rough estimate of the force |

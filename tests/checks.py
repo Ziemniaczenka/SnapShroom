@@ -3,6 +3,7 @@
     check(p, beta)        all problems of one joint, as text
     hanging_edges(p, b)   the ceiling's first layer: its edges that hang over the arms
     hanging_loop(p, b)    the ceiling's second layer: does the hole's wall have something to lie on?
+    broken_bridge(p, b)   does the arm's first layer really reach from its root to the wall?
     islands(body)         cuts a body into layers: does anything start in mid-air?
     estimate(p)           push-in and pull-out force, strain
 
@@ -87,6 +88,19 @@ def hanging_loop(p: SnapParams, beta: float) -> float:
     return max((first.distance_to(q - Vector(0, 0, sf.LAYER)) for q in near), default=0.0)
 
 
+def broken_bridge(p: SnapParams, beta: float) -> bool:
+    """Is there a gap anywhere between the arm's root and the wall at its free end, in the arm's first layer?
+    Looks along the bridge at three heights: near ±45 the front wall's face is slanted."""
+    m = sf._room(p, beta)
+    socket, x = m.plane.location.inverse() * SnapSocket(p, beta), sum(m.bridge_x) / 2
+    y0 = max(m.y0, (p.front_t - m.arm_z - m.h * sin(radians(beta))) / max(cos(radians(beta)), 1e-9))  # the slot's end, or the front wall
+    for part in (0.1, 0.5, 0.9):
+        line = socket & sf._box((x - 0.01, x + 0.01), (y0 - 0.2, p.arm_l + 0.2), (-m.h + part * p.bridge_t - 0.005, -m.h + part * p.bridge_t + 0.005))
+        if len(line.solids()) != 1 or line.bounding_box().size.Y < p.arm_l - y0 + 0.2:
+            return True
+    return False
+
+
 def self_crossing(shape: Part) -> bool:
     """is_valid misses faces that cut through each other. This finds them."""
     return not BRepAlgoAPI_Check(shape.wrapped, True, True).IsValid()
@@ -121,12 +135,13 @@ def check(p: SnapParams, beta: float) -> list[str]:
     free = m.plane * sf._box((-99, 99), (-99, p.arm_l - p.gap_xy - p.root_fillet), (-99, 99))
     bridge_layer = m.plane * sf._box((-99, 99), (-99, 99), (-m.h, -m.h + p.bridge_t))
     arm = ((side.arm + side.tooth) & free) - bridge_layer
-    need = min(p.gap_xy, p.gap_bottom, p.gap_top, p.gap_front - sf.LAYER)
+    need = min(p.gap_xy, p.gap_side, p.gap_bottom, p.gap_top, p.gap_front - sf.LAYER)
     if (d := arm.distance_to(solid_walls)) < need * 0.95:
         problems.append(f"arm: only {d:.3f} to the walls, {need:.3f} planned")
-    bridge = side.bridge & side.slot
-    if not bridge or bridge.distance_to(solid_walls) > 1e-4:
-        problems.append("the bridge doesn't reach the wall")
+    if side.rib and (d := (side.arm + side.tooth + side.bridge).distance_to(side.rib)) < p.rib * 0.95:
+        problems.append(f"rib: only {d:.3f} to the arm, {p.rib:.3f} planned")
+    if broken_bridge(p, beta):
+        problems.append("the bridge doesn't reach from the arm to the wall")
 
     for length, off, angle in hanging_edges(p, beta):
         if off > 0.02 or min(angle, 180 - angle) > 1:
@@ -263,7 +278,8 @@ def random_params(rng: random.Random) -> SnapParams:
                 front_t=scale("front_t"), groove_r=scale("groove_r", 0.6, 1.5), release_angle=rng.uniform(30, 90), head_fillet=scale("head_fillet", 0.3, 2),
                 arm_t=scale("arm_t"), arm_h=scale("arm_h"), arm_h90=scale("arm_h90"), arm_l=scale("arm_l"), tooth_w=scale("tooth_w"),
                 root_fillet=scale("root_fillet", 0.3, 2), preload=scale("preload", 0, 1.5), gap_top=scale("gap_top", 0.6, 1.2),
-                gap_bottom=scale("gap_bottom", 0.6, 1.2), gap_front=scale("gap_front", 0.7, 1.3), beam=rng.choice([0, 0.5]), overhang=rng.uniform(20, 50),
+                gap_bottom=scale("gap_bottom", 0.6, 1.2), gap_front=scale("gap_front", 0.7, 1.3), gap_side=scale("gap_side", 0.7, 1.5),
+                bridge_w=scale("bridge_w", 0.8, 1.5), beam=rng.choice([0, 0.5]), rib=rng.choice([0, 0.2]), overhang=rng.uniform(20, 50),
             )  # fmt: skip
             if all(sf._arm_h_needed(p, beta) <= p.arm_height(beta) for beta in range(-90, 91, 5)):  # _room() raises if it doesn't fit
                 return p

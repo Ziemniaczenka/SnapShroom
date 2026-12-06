@@ -4,13 +4,16 @@
     SnapTestPin("M", beta=45, version="A")       its pin, with the same marking
     test_pair("M", 45, "A", arm_l=3)             both, turned the way they're printed, side by side
 
-Instead of values, two special bodies:
+Besides values, some special bodies:
+    window=True     a socket with a shaft over each arm: you can watch them. From above, or from below when the
+                    opening faces up. No pin: use the one of the same socket without windows
+    double=True     two sockets and two loose double pins (one is a spare)
     old=True        the old Fusion socket or pin (needs reference/, not in git). beta 0 = "horizontal", 90 = "vertical"
-    ceiling=False   everything above the arms is missing: you can watch them. Only beta 0. No pin: use another one
 
 THE TEST PLATE: the TESTS list. One row = one printed pair. Give every set of values its own version
 and write it down in docs/test_prints.md: it's the only thing that tells two printed blocks apart.
 Short versions (a letter) make a big marking that prints well.
+The sockets with windows get their own file: print them in a bright color.
 
 Print as it lies, without supports, in 0.2 mm layers: the gaps and bridges are made for that.
 Every pin is the same within a size, but keep the pairs together: you'll see the wear of each.
@@ -34,7 +37,7 @@ import snapfit  # noqa: E402
 
 importlib.reload(snapfit)  # the console keeps the OLD module until you reload it
 from cad_tools import export  # noqa: E402
-from snapfit import SnapParams, SnapPin, SnapSocketNegative, print_location  # noqa: E402
+from snapfit import SnapDoublePin, SnapParams, SnapPin, SnapSocketNegative, print_location  # noqa: E402
 
 GRIP_W = 18.0  # width over the wings
 WING_T = 2.5  # thickness of the wings and the pin's plate
@@ -60,6 +63,17 @@ def _marking(text: str, width: float, height: float) -> Sketch:
     return Pos(*(-sketch.bounding_box().center())) * sketch
 
 
+def _windows(p: SnapParams, beta: float) -> list[Part]:
+    """Two shafts to cut away, from the arms to the outside: up, or down when the opening faces up."""
+    m = snapfit._room(p, beta)
+    x = m.edge + 0.5 if m.edge < p.nose_r else m.slot_in  # near 0 the hole is closed by then: leave its ceiling something to lie on
+    z = (-99, 0.1 - m.floor) if beta > 0 else (m.ceiling - 0.1, 99)
+    shaft = m.plane * snapfit._box((x, m.slot_x), (m.y0, m.y1), z) & Pos(0, 0, p.front_t) * Box(99, 99, 99, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    if m.rib and beta > 0:  # the rib stands on the bed
+        shaft -= m.plane * snapfit._box((-99, 99), (-p.tooth_w / 2, 0.5 - p.tooth_w / 2), (-99, 99))
+    return [shaft, mirror(shaft, Plane.YZ)]
+
+
 def _name(variant: str | SnapParams, beta: float, version: str) -> str:
     """"M45A", "M-90A". A version that starts with a digit gets a space: "M45 2"."""
     return f"{variant if isinstance(variant, str) else 'X'}{beta:.0f}{' ' if version[:1].isdigit() else ''}{version}"
@@ -69,7 +83,7 @@ class SnapTestSocket(BasePartObject):
     """A block with the socket, in the joint's frame (see snapfit.py). Flat bottom for printing at `beta`.
 
     Joint: "mate" at the origin. Marking: on the biggest face across the wings: the back wall, or for a
-    socket that opens up / down the bottom / the top.
+    socket that opens up / down the bottom / the top (beside the windows: then it's longer).
     """
 
     def __init__(
@@ -79,7 +93,7 @@ class SnapTestSocket(BasePartObject):
         version: str = "A",
         *,
         old: bool = False,
-        ceiling: bool = True,
+        window: bool = False,
         rotation: RotationLike = (0, 0, 0),
         align: Align | tuple[Align, Align, Align] | None = None,
         mode: Mode = Mode.ADD,
@@ -89,8 +103,6 @@ class SnapTestSocket(BasePartObject):
         p, to_print, arm = negative.p, print_location(beta), snapfit._room(negative.p, beta)
         if old:
             negative = old_bodies(variant, beta)[2]
-        if not ceiling and beta:
-            raise ValueError("test body: ceiling=False only makes sense at beta 0")
         if -90 < beta < p.overhang - 90:
             raise ValueError(f"test body: at beta {beta:g} the block's own face is too flat to print. Use -90, or {p.overhang - 90:g} and more")
 
@@ -112,8 +124,9 @@ class SnapTestSocket(BasePartObject):
         if beta > -90:  # the arms' underside is a whole number of layers above the bed
             under = (to_print * arm.plane.location).position.Z - arm.h
             z = (under - snapfit.LAYER * ceil((under - z[0]) / snapfit.LAYER - 1e-6), z[1])
-        if not ceiling:
-            z = (z[0], arm.ceiling - snapfit.LAYER)
+        beside = y[1]  # the marking starts here when there are windows
+        if window and abs(beta) > 45:
+            y = (y[0], y[1] + 6.5)
         if -90 < beta < 0:  # the mating face leans forward: make the block longer until it stands safely
             y = (y[0], _standing_length(beta, y, z))
         outline = Pos(0, sum(y) / 2) * Rectangle(2 * outer, y[1] - y[0])
@@ -132,11 +145,13 @@ class SnapTestSocket(BasePartObject):
             face = Plane((0, y[1], (low + high) / 2), x_dir=(-1, 0, 0), z_dir=(0, 1, 0))
         else:  # the bottom (opening up) or the top (opening down)
             at, up = (z[0], -1) if beta > 0 else (z[1], 1)
-            low, high = max(y[0], (wings + at * sinb) / cosb), y[1]
+            low, high = max(beside - 0.8 if window else y[0], (wings + at * sinb) / cosb), y[1]
             face = Plane((0, (low + high) / 2, at), x_dir=(up, 0, 0), z_dir=(0, 0, up))
         text = _marking(_name(variant, beta, version), 2 * outer - 2.4, high - low - 1.6)
         body -= to_print.inverse() * extrude(face * text, amount=-ENGRAVE)
         body -= negative
+        if window:
+            body -= _windows(p, beta)
 
         super().__init__(part=body, rotation=rotation, align=align, mode=mode)
         self.p, self.beta = p, beta
@@ -189,66 +204,74 @@ def _standing_length(beta: float, y: tuple, z: tuple) -> float:
 
 def _on_bed(body: Part, turn: Location, x: float = 0, y: float = 0) -> Part:
     """Turned for printing, standing on z = 0, centered at (x, y)."""
-    bb = (turn * body).bounding_box()
-    return Pos(x - bb.center().X, y - bb.center().Y, -bb.min.Z) * turn * body
+    body = turn * body
+    center, low = body.bounding_box().center(), min(v.Z for v in body.vertices())  # the box of a cut round body is too big
+    return Pos(x - center.X, y - center.Y, -low) * body
 
 
 def test_pair(variant: str | SnapParams, beta: float, version: str, x: float = 0, y: float = 0, **overrides: float) -> list[Part]:
     """Socket and pin as they are printed: the pin in front of the socket, standing upright."""
+    if overrides.pop("double", False):
+        socket, pin = SnapTestSocket(variant, beta, version, **overrides), SnapDoublePin(variant, **overrides)
+        sockets = [_on_bed(socket, print_location(beta), x, y + dy) for dy in (10, -2)]
+        return sockets + [_on_bed(pin, Rot(X=90), x + dx, y - 11) for dx in (-5, 5)]
     socket = _on_bed(SnapTestSocket(variant, beta, version, **overrides), print_location(beta), x, y + 10)
-    if not overrides.get("ceiling", True):
+    if overrides.get("window"):
         return [socket]
     return [socket, _on_bed(SnapTestPin(variant, beta, version, **overrides), Location(), x, y - 5)]
 
 
 # %% The test plate: one row = one printed pair (version, size, beta, values that differ from the table)
-STRONG = dict(arm_t=1.0, beam=0.5)  # thicker arms, and the other ceiling: laid across the arms, on a beam
-STRONG_90 = dict(arm_t=1.2, arm_l=3.4, beam=0.5)  # at 90 a longer arm costs no depth
-PULL = dict(neck_d=3.3, preload=0.3)  # bends as far as E, but more of it stays when closed: pulls harder, smaller click
+RIB = dict(rib=0.2)  # the pin can't push the arm down
+GROOVE = dict(groove_r=0.55, to_neck=1.0, tip_l=1.7)  # a bigger groove and tooth: the pin is 0.3 longer
+WINDOW = dict(window=True)  # no pins: H's fit in W, K's in V
 TESTS: list[tuple[str, str, float, dict]] = [
-    ("E", "M", 0, {}),
-    ("E", "M", 90, {}),
-    ("E", "M", -90, {}),
-    ("E", "M", 45, {}),
-    ("E", "M", -45, {}),
-    ("F", "M", 0, STRONG),
-    ("F", "M", 90, STRONG_90),
-    ("G", "M", 0, PULL),
-    ("G", "M", 90, PULL),
-    ("N", "M", 0, dict(ceiling=False)),  # use the pin of M0E
-    ("R", "M", 0, dict(old=True)),
-    ("R", "M", 90, dict(old=True)),
+    *[("H", "M", beta, {}) for beta in (0, 45, -45, 90, -90)],
+    *[("J", "M", beta, RIB) for beta in (90, -90)],
+    *[("K", "M", beta, RIB | GROOVE) for beta in (0, 90, -90)],
+    ("D", "M", 0, dict(double=True)),
+    *[("W", "M", beta, WINDOW) for beta in (0, 45, -45, 90, -90)],
+    *[("V", "M", beta, WINDOW | RIB | GROOVE) for beta in (0, 90, -90)],
 ]
 
 
 def test_plate(tests: list[tuple[str, str, float, dict]] = TESTS, columns: int = 5) -> Compound:
     """All pairs on the build plate, ready for the slicer."""
-    bodies = []
+    bodies, rows = [], 34 if any(not test[3].get("window") for test in tests) else 22
     for i, (version, size, beta, overrides) in enumerate(tests):
         if overrides.get("old") and not OLD.exists():
             print(f"{size}{beta}{version} left out: the old STEP files are missing (reference/)")
             continue
-        bodies += test_pair(size, beta, version, x=(i % columns) * 24, y=-(i // columns) * 34, **overrides)
+        bodies += test_pair(size, beta, version, x=(i % columns) * 24, y=-(i // columns) * rows, **overrides)
     return Compound(label="snapfit test plate", children=bodies)
+
+
+def plates(tests: list[tuple[str, str, float, dict]] = TESTS) -> dict[str, Compound]:
+    """One plate with the pairs, one with the sockets that have windows. The names say which versions are on it."""
+    found = {}
+    for window in (False, True):
+        if rows := [test for test in tests if bool(test[3].get("window")) == window]:
+            found["test_plate_" + "".join(dict.fromkeys(test[0] for test in rows))] = test_plate(rows)
+    return found
 
 
 # %% Preview: runs in the console and as a script, NOT when another file imports this one
 if __name__ == "__main__":
     from ocp_vscode import show
 
-    plate = test_plate()
-    closed = [SnapTestSocket("M", 0), SnapTestPin("M", 0)]  # a pair put together, behind the plate
-    show(plate, *[Pos(0, 45, 5) * body for body in closed], names=["plate", "closed socket", "closed pin"])
+    both = plates()
+    closed = [SnapTestSocket("M", 0), SnapTestPin("M", 0)]  # a pair put together, behind the plates
+    show(*[Pos(0, -120 * i) * plate for i, plate in enumerate(both.values())], *[Pos(0, 45, 5) * body for body in closed], names=[*both, "closed socket", "closed pin"])
 
 
-# %% Export: the plate for the slicer (3MF + STEP). Save your slicer project under ANOTHER name: an export overwrites
+# %% Export: the plates for the slicer (3MF + STEP). Save your slicer project under ANOTHER name: an export overwrites
 if __name__ == "__main__":
     EXPORT = False  # True: export on every run (a file changes only when the geometry did)
     OUT = HERE.parent / "out"
     if EXPORT:
-        versions = "".join(sorted({test[0] for test in TESTS}))
-        export(plate, OUT / f"test_plate_{versions}", formats=("step", "3mf"), tolerance=0.005)
-        # one pair: export(Compound(children=test_pair("M", 45, "E", arm_l=3)), OUT / "snapfit_M45E")
+        for name, plate in both.items():
+            export(plate, OUT / name, formats=("step", "3mf"), tolerance=0.005)
+        # one pair: export(Compound(children=test_pair("M", 45, "H", arm_l=3)), OUT / "snapfit_M45H")
     else:
         print("export skipped: EXPORT = False")
 
