@@ -95,8 +95,8 @@ def broken_bridge(p: SnapParams, beta: float) -> bool:
     socket, x = m.plane.location.inverse() * SnapSocket(p, beta), sum(m.bridge_x) / 2
     y0 = max(m.y0, (p.front_t - m.arm_z - m.h * sin(radians(beta))) / max(cos(radians(beta)), 1e-9))  # the slot's end, or the front wall
     for part in (0.1, 0.5, 0.9):
-        line = socket & sf._box((x - 0.01, x + 0.01), (y0 - 0.2, p.arm_l + 0.2), (-m.h + part * p.bridge_t - 0.005, -m.h + part * p.bridge_t + 0.005))
-        if len(line.solids()) != 1 or line.bounding_box().size.Y < p.arm_l - y0 + 0.2:
+        line = socket & sf._box((x - 0.01, x + 0.01), (y0 - 0.2, m.y1 + 0.2), (-m.h + part * p.bridge_t - 0.005, -m.h + part * p.bridge_t + 0.005))
+        if len(line.solids()) != 1 or line.bounding_box().size.Y < m.y1 - y0 + 0.2:
             return True
     return False
 
@@ -132,7 +132,7 @@ def check(p: SnapParams, beta: float) -> list[str]:
     slots = [side.slot, mirror(side.slot, Plane.YZ)]
     solid_walls = sf._block(p, beta) - sf._pocket(p, beta) - slots
     m = sf._room(p, beta)
-    free = m.plane * sf._box((-99, 99), (-99, p.arm_l - p.gap_xy - p.root_fillet), (-99, 99))
+    free = m.plane * sf._box((-99, 99), (-99, m.y1 - p.gap_xy - p.root_fillet), (-99, 99))
     bridge_layer = m.plane * sf._box((-99, 99), (-99, 99), (-m.h, -m.h + p.bridge_t))
     arm = ((side.arm + side.tooth) & free) - bridge_layer
     need = min(p.gap_xy, p.gap_side, p.gap_bottom, p.gap_top, p.gap_front - sf.LAYER)
@@ -200,7 +200,7 @@ def islands(body: Part, layer: float = 0.2, first: float | None = None, per_mm: 
 # %% Force: a rough estimate. Good for comparing two designs, NOT for the real number
 def bending(x: np.ndarray, p: SnapParams, beta: float, modulus: float, limit: float) -> np.ndarray:
     """Force at the tooth when the arm is bent by x for the first time. Above `limit` (MPa) the plastic gives in."""
-    h, t, length = p.arm_height(beta), p.arm_t, p.arm_l
+    h, t, length = p.arm_height(beta), p.arm_t, p.arm_length(beta)
     stiffness = modulus * h * t**3 / (4 * length**3)
     first = limit * h * t**2 / (6 * length)  # here the root's surface starts to give in
     f = np.linspace(1, 1.4999, 2000)
@@ -243,7 +243,7 @@ def estimate(p: SnapParams, beta: float = 0, modulus: float = 2000.0, limit: flo
     moves = range(0, int((q.z_tip - p.tooth_z + 1) / step), 5)
     x = np.array([max(0.0, float((np.append(pin[m:], np.zeros(m)) - tooth).max())) for m in moves])
     slope = np.gradient(x, 5 * step)
-    stiffness = modulus * p.arm_height(beta) * p.arm_t**3 / (4 * p.arm_l**3)
+    stiffness = modulus * p.arm_height(beta) * p.arm_t**3 / (4 * p.arm_length(beta) ** 3)
     most = float(bending(x.max(), p, beta, modulus, limit))
     stays = float(x.max()) - most / stiffness  # bent after the first click
     later = np.clip(x - stays, 0, None)
@@ -276,10 +276,10 @@ def random_params(rng: random.Random) -> SnapParams:
             p = replace(
                 base, opening_d=scale("opening_d"), neck_d=scale("neck_d"), to_neck=scale("to_neck", 0.9, 1.6), tip_l=scale("tip_l"), lead_in=scale("lead_in", 0.6, 2),
                 front_t=scale("front_t"), groove_r=scale("groove_r", 0.6, 1.5), release_angle=rng.uniform(30, 90), head_fillet=scale("head_fillet", 0.3, 2),
-                arm_t=scale("arm_t"), arm_h=scale("arm_h"), arm_h90=scale("arm_h90"), arm_l=scale("arm_l"), tooth_w=scale("tooth_w"),
+                arm_t=scale("arm_t"), arm_h=scale("arm_h"), arm_h90=scale("arm_h90"), arm_l=scale("arm_l"), arm_l90=scale("arm_l90", 0.75, 1.5), tooth_w=scale("tooth_w"),
                 root_fillet=scale("root_fillet", 0.3, 2), preload=scale("preload", 0, 1.5), gap_top=scale("gap_top", 0.6, 1.2),
                 gap_bottom=scale("gap_bottom", 0.6, 1.2), gap_front=scale("gap_front", 0.7, 1.3), gap_side=scale("gap_side", 0.7, 1.5),
-                bridge_w=scale("bridge_w", 0.8, 1.5), beam=rng.choice([0, 0.5]), rib=rng.choice([0, 0.2]), overhang=rng.uniform(20, 50),
+                bridge_w=scale("bridge_w", 0.5, 1.2), beam=rng.choice([0, 0.5]), rib=rng.choice([0, 0.2]), overhang=rng.uniform(20, 50),
             )  # fmt: skip
             if all(sf._arm_h_needed(p, beta) <= p.arm_height(beta) for beta in range(-90, 91, 5)):  # _room() raises if it doesn't fit
                 return p

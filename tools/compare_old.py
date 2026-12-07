@@ -81,7 +81,7 @@ def numbers() -> None:
         p = SIZES[size]
         rows = [
             ("old", old(size, kind)[2], old(size, kind)[1], (t, h, length, bend)),
-            ("new", SnapSocketNegative(size, beta, mode=Mode.ADD), SnapPin(size), (p.arm_t, p.arm_height(beta), p.arm_l, p.bite)),
+            ("new", SnapSocketNegative(size, beta, mode=Mode.ADD), SnapPin(size), (p.arm_t, p.arm_height(beta), p.arm_length(beta), p.bite)),
         ]
         for name, negative, pin, (t, h, length, bend) in rows:
             room, pin_l = negative.bounding_box().size, pin.bounding_box().max.Z

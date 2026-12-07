@@ -174,6 +174,60 @@ The three M0Q pins have the same marking: the standing one has a normal plate, t
 - **Thicker arms aren't the strong step:** at 90 T and U fail like Q. At 0 U works, medium to strong, but springs over only 0.13 mm.
 - **Pins: standing > tilted > lying,** the double pin too. A standing pin's head is a few layer edges across the pull. A lying pin is touched where its layers run along the pin, and its rim is round as designed. The double pin standing on its tip has one head printed upside down and still held well: so it's probably the layer edges, not the overhang under the head. (Best guess.)
 
+## Plate 5: P, X, Z, and the first S and L (results from Dec 7, 2026)
+
+Two files in `out/`: `test_plate_PXZ` with the pairs, and `test_plate_PX_windows` with the sockets that have windows (no pins: use the M90P and M90X pins). The pin printed lying has its own row, with its own socket.
+
+New in all of them, compared to plate 4 (the table now):
+
+- **Bridges two lines wide** (`bridge_w=0.8`, as wide as the arm). The slicer makes each line part of the loop around the hole beside it, so it starts on the wall, not in mid-air. Plate 4's U printed fine that way.
+- **0.6 mm of air to the front wall at ±90,** as in K (plate 4 had 0.4). S keeps 0.4: with 0.6 its tooth only fits at -90 with a longer pin, and then the socket would be deeper than the old one.
+- **M has Y's front wall and pin:** front wall 0.4, neck 0.2 deeper. The pin is 3.0 long as before. **P pins and Y pins are the same.**
+
+| Version | What it is | Printed at | Pull-out, estimated |
+| --- | --- | --- | --- |
+| P | the table's M. At 90 the tooth sits as in Q, 0.46 below the arm's upper edge, but with 0.6 of air above the arm, as K. At 0 it's Y with the new bridge | 0, ±45, ±90. At 0 also with the pin printed lying (flat side) | 8 N |
+| X | P with the neck 0.2 deeper (`to_neck=1.2`): at 90 the tooth sits 0.66 below the arm's upper edge, as in Y, with 0.6 of air. **Its own pin,** 3.2 long | 90 | 8 N |
+| Z | the strong step, with P's pin. At 0 arms 1.2 thick (as U), at ±90 arms 2.6 high and 3.2 long (`arm_h90=2.6, arm_l90=3.2`): springs back over 0.32 mm instead of 0.20 | 0, ±90 | 15 N at 0, 10 N at ±90 |
+| P in S | the table's S, opening 3: first print. Pin 2.7 long | 0, ±45, ±90 | 5–6 N |
+| P in L | the table's L, opening 6: first print. M's tooth (`groove_r=0.55`), front wall 0.4, at 90 the tooth as in X. Pin 3.3 long | 0, ±45, ±90 | 9 N |
+| P, X windows | with windows | 90 | |
+
+Socket depth at 0 / 45 / -45 / 90 / -90 (old Fusion: M and L 4.2 / – / – / 4.4 / 4.4, S 3.73 at 0, no S at 90):
+
+| | 0 | 45 | -45 | 90 | -90 |
+| --- | --- | --- | --- | --- | --- |
+| P | 3.96 | 4.43 | 4.72 | 3.60 | 3.80 |
+| X | 4.16 | 4.56 | 4.85 | 3.60 | 3.80 |
+| Z | 3.96 | | | 4.20 | 4.40 |
+| S | 3.66 | 3.84 | 4.06 | 3.00 | 3.00 |
+| L | 4.16 | 4.71 | 5.00 | 4.00 | 4.20 |
+
+**What to look at:** at 0, do the arms and teeth print clean now? Does a bridge still break off at the first click, or does the arm stay stuck? At 90: P or X, or both? Z: strong, and does it stay strong? The lying M0P pin: how much weaker than the standing one? S and L: do they work at all, and at which angles?
+
+| Body | Result (PETG) |
+| --- | --- |
+| M0P, M-45P, M-90P | Nice medium click |
+| **M45P** | **One arm bent at the first push: destroyed** |
+| **M90P** | **Both arms smeared at the first push: destroyed** |
+| M90X | Works, medium click |
+| M0Z, M-90Z | Work, strong. Weaker after 20+ cycles, because the pin's edge wears round: fine |
+| **M90Z** | **Both teeth smeared: dead** |
+| S0P, S45P, S-45P, S-90P | Work, medium. Slightly weaker after many cycles (the pin wears round): fine |
+| **S90P** | **Both arms smeared at the first push: destroyed** |
+| L0P, L-45P, L90P, L-90P | Nice medium |
+| **L45P** | **Strong at first, then quickly light: the pin turns freely, like in a bearing. Probably the arms stayed bent out** |
+| M0P with the lying pin, windows | Not noted yet |
+
+**What we learned**
+
+- **At 90 it's where the pin first touches the tooth.** Computed for every version printed at 90 since plate 3 (the tooth's code hasn't changed since then): the head's dome first touches the tooth 0.06 below the arm's upper edge in Q, P and Z, and 0.19 in S. All of them smeared. In H and J the touch was even closer to the edge. In Y, X and L the first touch is 0.26–0.27 below the edge, and all of them work. The arm's upper edge is its last layer: the pin smears it when it touches it first. One layer lower, it works. Only K (0.07) worked once anyway.
+- **The air above the arm doesn't decide it:** Y worked with 0.4, P failed with 0.6. The 0.6 of plate 5 was a wrong conclusion from Q and K. What 0.6 really did: it moved the arm 0.2 further from the front wall, and so its upper edge came 0.2 closer to the tooth (the pin decides where the tooth is). The height above the bridge doesn't decide it either: L works with its first touch 2.13 above it, P fails at 1.94.
+- **At 45 the two-line bridge is the suspect.** M45 worked on plates 2 to 4 (E, H, Q). For the pin, P at 45 is the same as Q: it first touches the tooth at the same spot (1.31 above the bridge and 0.69 below the upper edge; Q: 1.33 and 0.67). What changed is the bridge: two anchored lines instead of one loose one. At +45 the first touch is in the arm's upper half, at -45 in its lower half, close to the bridge (0.7 above it), and -45 works everywhere. S's arms are low (first touch 0.85 above the bridge): S45 works. One body each, so it may also be chance.
+- **The strong step works** (Z at 0 and -90), with P's pin. At 90 it fails for the same reason as P, not because of its arms.
+- **S and L work** at 0, -45 and -90, S also at 45. L at 90 works because its pin's neck is deeper, which puts the tooth lower on the arm.
+- **Wear:** after 20+ cycles the force drops a bit because the pin's edge wears round, not because of the arms.
+
 ## Old Fusion 360 version
 
 Most of the old prototypes have fused arms too (0.2 mm of air above and below), in a few one or both arms move.

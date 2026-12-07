@@ -241,22 +241,25 @@ def test_pair(variant: str | SnapParams, beta: float, version: str, x: float = 0
     socket = _on_bed(SnapTestSocket(variant, beta, version, **overrides), print_location(beta), x, y + 10)
     if overrides.get("window"):
         return [socket]
-    return [socket, _on_bed(SnapTestPin(variant, beta, version, tilt=tilt, **overrides), Rot(X=tilt), x, y - 5)]
+    pin = _on_bed(SnapTestPin(variant, beta, version, tilt=tilt, **overrides), Rot(X=tilt), x, y - 5)
+    gap = socket.bounding_box().min.Y - pin.bounding_box().max.Y
+    return [socket, Pos(0, min(0, gap - 3)) * pin]  # at least 3 mm apart (long sockets: L at -45)
 
 
 # %% The test plate: one row = one printed pair (version, size, beta, values that differ from the table)
-FIRM, STRONG = dict(arm_t=1.0), dict(arm_t=1.2)  # thicker arms, the same pin
-THIN_FRONT = dict(front_t=0.4, to_neck=1.0)  # the pin's neck as deep as before, the arms 0.2 closer to the opening
+LOW_TOOTH = dict(to_neck=1.2)  # at 90 the tooth sits 0.2 lower on the arm. Its own pin, 0.2 longer
+STRONG_0, STRONG_90 = dict(arm_t=1.2), dict(arm_h90=2.6, arm_l90=3.2)  # the strong step, the same pin: thicker arms at 0,
+#   taller and longer ones at ±90
 WINDOW = dict(window=True)  # no pins: use the pins of the same version
 TESTS: list[tuple[str, str, float, dict]] = [
-    *[("Q", "M", beta, {}) for beta in (0, 45, -45, 90, -90)],
-    *[("Q", "M", 0, dict(tilt=tilt)) for tilt in (90, 45)],  # the same socket, the pin printed lying or tilted
-    *[("T", "M", beta, FIRM) for beta in (0, 90, -90)],
-    *[("U", "M", beta, STRONG) for beta in (0, 90, -90)],
-    *[("Y", "M", beta, THIN_FRONT) for beta in (0, 90, -90)],
-    *[("Q", "M", 0, dict(double=True, tilt=tilt)) for tilt in (90, 0)],
-    *[("Q", "M", beta, WINDOW) for beta in (0, 45, -45, 90, -90)],
-    ("Y", "M", 90, WINDOW | THIN_FRONT),
+    *[("P", "M", beta, {}) for beta in (0, 45, -45, 90, -90)],
+    ("P", "M", 0, dict(tilt=90)),  # the same socket, the pin printed lying
+    ("X", "M", 90, LOW_TOOTH),
+    ("Z", "M", 0, STRONG_0),
+    *[("Z", "M", beta, STRONG_90) for beta in (90, -90)],
+    *[("P", size, beta, {}) for size in "SL" for beta in (0, 45, -45, 90, -90)],  # the table's S and L
+    ("P", "M", 90, WINDOW),
+    ("X", "M", 90, WINDOW | LOW_TOOTH),
 ]
 
 def test_plate(tests: list[tuple[str, str, float, dict]] = TESTS, columns: int = 5) -> Compound:

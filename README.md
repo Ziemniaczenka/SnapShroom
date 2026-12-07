@@ -17,13 +17,13 @@ case -= place * SnapSocketNegative("M", beta=beta)
 lid += place * SnapPin("M")
 ```
 
-**Status:** size M works at 0, ±45 and -90 (test plate 4, PETG). At 0 the arms can print badly: the bridge under them isn't anchored yet. At 90 only versions with the tooth lower on the arm worked, without much margin. S and L were never printed. See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
+**Status:** S, M and L work at 0, -45 and -90 (test plate 5, PETG). **The table doesn't work at 90 yet** (except L), and M and L at 45 got worse with plate 5's bridge. The cause at 90 is known (the pin first touches the tooth on the arm's last layer); the fix is planned for the next test plate. See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
 
 ## How it works
 
 - **The arms always lie flat when printing,** so they bend within the layers. Only the opening and the teeth turn with `beta`, the printing angle: 90 = opening up, 0 = sideways, -90 = on the build plate.
 - **The teeth rest on the slope under the pin's head** and press a little. That pulls the pin in.
-- **Each arm is built on a bridge,** a single line from its root to the wall. The bridges should break the first time you put the pin in.
+- **Each arm is built on a bridge,** two lines wide, from its root to the wall. The bridges should break the first time you put the pin in.
 - **The side wall stops the arm** just behind its furthest position, so it can't be bent too far.
 - **The ceiling over the arms starts with straight bridges.** Curved lines in the air sag, and then the arms stick to the ceiling. There are 3–5 layers of air as well.
 - **The pin is the same for every `beta`.** It holds best printed standing. Tilted it holds a bit less, lying clearly less.

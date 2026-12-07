@@ -230,7 +230,7 @@ def test_notices_a_missing_bridge(monkeypatch):
     def without_bridge(p, beta):
         parts = original(p, beta)
         parts.bridge = Pos(0, 0, 99) * Box(1, 1, 1)
-        parts.arm -= sf._room(p, beta).plane * sf._box((-9, 9), (p.arm_l - 0.4, p.arm_l - 0.1), (-9, 0.3))
+        parts.arm -= sf._room(p, beta).plane * sf._box((-9, 9), (p.arm_length(beta) - 0.4, p.arm_length(beta) - 0.1), (-9, 0.3))
         return parts
 
     monkeypatch.setattr(sf, "_arm_parts", without_bridge)

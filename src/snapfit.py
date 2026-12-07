@@ -72,7 +72,8 @@ class SnapParams:
     arm_h: float = 2.0  # height when printing, at beta = 0. More force for the same strain
     arm_h90: float = 2.0  # the same at beta = ±90, where it costs depth. Between: a mix of both. Too low: the
     #   pin drags the tooth along instead of pushing it aside
-    arm_l: float = 2.5  # from the tooth to the root. Costs depth at beta = 0, not at ±90
+    arm_l: float = 2.5  # from the tooth to the root, at beta = 0, where it costs depth
+    arm_l90: float = 2.5  # the same at beta = ±90, where it costs only room beside the socket. Between: a mix
     tooth_w: float = 2.0  # width of the tooth along the arm
     root_fillet: float = 0.3
 
@@ -87,13 +88,16 @@ class SnapParams:
     overhang: float = 30.0  # gamma: flattest slope that prints without support, from horizontal
     gap_top: float = 0.8  # air above the arm: the ceiling sags
     gap_bottom: float = 0.6  # air below the arm
-    gap_front: float = 0.4  # air to the front wall at ±90: above the arm at 90, below it at -90
+    gap_front: float = 0.6  # air to the front wall at ±90: above the arm at 90, below it at -90. At 90 the front
+    #   wall's first layer is a bridge over the arm: with 0.4 (2 layers) it sagged onto it (plate 4)
     gap_xy: float = 0.4  # between the arm's free end and the wall, when printed side by side
-    bridge_t: float = 0.2  # one layer. The arm's lowest layer is a single line from the root to the wall, the rest
-    #   is built on it. It should break off the wall at the first use: until then, the arm can't bend freely.
+    bridge_t: float = 0.2  # one layer. The arm's lowest layer is a bridge from the root to the wall, the rest is
+    #   built on it. It should break off the wall at the first use: until then, the arm can't bend freely.
     #   Best: your layer height, then it's always one layer. 0.2 is safe for every layer up to 0.2. Thinner than
     #   a layer, it disappears at some heights, and the arm is printed in mid-air
-    bridge_w: float = 0.5  # its width. Up to 0.6 it's one line, printed in one go. For arms thicker than 1.0 it gets
+    bridge_w: float = 0.8  # its width, never more than arm_t. 0.8 = two lines, and the slicer makes each one part of
+    #   the loop around the hole beside it: it starts on the wall. One line (up to 0.6) is a path of its own that
+    #   starts in mid-air at the wall's edge: at 0 it printed badly (plate 4). For arms thicker than 1.3 it gets
     #   wider by itself, so the arm's outer lines still have something to lie on
     beam: float = 0.5  # only near beta = 0 (up to ±30): first a beam this wide beside the hole, then the ceiling on
     #   top of it, across the arms. Everywhere else, or with 0: the ceiling is laid along the arms
@@ -117,11 +121,12 @@ class SnapParams:
             need(self.arm_h / 2 + gap < 0.93 * self.opening_d / 2, f"arm_h {self.arm_h} with {name} {gap} is too high for opening_d {self.opening_d}")
         need(self.gap_front > 0.3, f"gap_front {self.gap_front} is too small: the arms would fuse with the front wall")
         need(self.gap_side >= max(self.bite, 0.4), f"gap_side {self.gap_side} must be at least {max(self.bite, 0.4):.2f}: so far the arm bends, and closer than 0.4 it fuses with the wall")
-        need(0.3 <= self.bridge_w <= self.arm_t, f"bridge_w {self.bridge_w} must be between 0.3 and arm_t {self.arm_t}")
+        need(self.bridge_w >= 0.3, f"bridge_w {self.bridge_w} must be at least 0.3")
         need(self.rib == 0 or LAYER <= self.rib < min(self.gap_bottom, self.gap_front), f"rib {self.rib} must be 0 or from {LAYER} to less than the air under the arm")
         need(self.tooth_w / 2 + self.gap_xy < self.opening_d / 2, f"tooth_w {self.tooth_w} is too wide for opening_d {self.opening_d}")
-        need(self.arm_l > self.tooth_w / 2 + self.root_fillet, f"arm_l {self.arm_l} is shorter than the tooth")
-        need(self.arm_l > self.arm_t, f"arm_l {self.arm_l} must be longer than arm_t {self.arm_t}")
+        for name in ("arm_l", "arm_l90"):
+            need(getattr(self, name) > self.tooth_w / 2 + self.root_fillet, f"{name} {getattr(self, name)} is shorter than the tooth")
+            need(getattr(self, name) > self.arm_t, f"{name} {getattr(self, name)} must be longer than arm_t {self.arm_t}")
         need(self.lead_in > self.bite + 0.1, f"lead_in {self.lead_in} is too narrow: the arms would land on the tip's flat end")
         z_dome = self.profile().z_dome
         need(self.neck_z + self.tip_l > z_dome + 0.2, f"tip_l {self.tip_l} must be bigger than {z_dome + 0.2 - self.neck_z:.2f}")
@@ -164,6 +169,14 @@ class SnapParams:
 
     def arm_height(self, beta: float) -> float:
         return self.arm_h * cos(radians(beta)) ** 2 + self.arm_h90 * sin(radians(beta)) ** 2
+
+    def arm_length(self, beta: float) -> float:
+        return self.arm_l * cos(radians(beta)) ** 2 + self.arm_l90 * sin(radians(beta)) ** 2
+
+    @property
+    def bridge(self) -> float:
+        """The bridge's real width: bridge_w, but never wider than the arm, nor more than 0.5 narrower."""
+        return min(self.arm_t, max(self.bridge_w, self.arm_t - 0.5))
 
     @property
     def arm_x(self) -> float:
@@ -209,9 +222,9 @@ class SnapParams:
 
 
 SIZES: dict[str, SnapParams] = {  # the table's rows. Only M has been printed: see docs/test_prints.md
-    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=0.8, tip_l=1.5, front_t=0.4, arm_h=1.2, arm_h90=1.4, arm_l=2.4, tooth_w=1.6, preload=0.15, gap_top=0.6),
-    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=0.8, tip_l=1.6, groove_r=0.55),
-    "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.0, tip_l=1.7, arm_h=2.4, arm_h90=2.4, tooth_w=2.4),
+    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=0.8, tip_l=1.5, front_t=0.4, arm_h=1.2, arm_h90=1.4, arm_l=2.4, arm_l90=2.4, tooth_w=1.6, preload=0.15, gap_top=0.6, gap_front=0.4),  # gap_front 0.6: the tooth fits at -90 only with a longer pin (deeper than the old socket)
+    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.0, tip_l=1.6, front_t=0.4, groove_r=0.55),
+    "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.2, tip_l=1.7, front_t=0.4, groove_r=0.55, arm_h=2.4, arm_h90=2.4, tooth_w=2.4),
 }
 
 
@@ -322,7 +335,7 @@ def _room(p: SnapParams, beta: float) -> SimpleNamespace:
         raise ValueError(f"snap fit: arm_h90 {p.arm_h90} doesn't fit behind the front wall at beta {beta:g}: to_neck must be at least {p.to_neck + (shift - most) / steep:.2f}")
 
     front_gap = p.gap_xy * cosb + air * steep  # from the arm to the front wall, along the axis
-    y0, y1 = -p.tooth_w / 2 - p.gap_xy - 0.1, p.arm_l  # the slot's ends
+    y0, y1 = -p.tooth_w / 2 - p.gap_xy - 0.1, p.arm_length(beta)  # the slot's ends
     slot_x = p.arm_x + p.arm_t + p.gap_side
 
     ceiling = ceil((2 * h + p.gap_top) / LAYER - 1e-6) * LAYER - h  # whole layers above the arm's underside
@@ -355,7 +368,7 @@ def _room(p: SnapParams, beta: float) -> SimpleNamespace:
         return sqrt(r**2 - d**2) if d <= r * cos(roof) else max(0.0, (r - d * cos(roof)) / sin(roof))
 
     # the bridge: the arm on top of it sticks out equally far on both sides. Towards the pin, the tooth starts as well
-    bridge_w = max(p.bridge_w, p.arm_t - 0.5)
+    bridge_w = p.bridge
     inside = max(0.0, (p.arm_t - bridge_w - LAYER / 2 / tan(radians(p.overhang))) / 2)
 
     step = p.bridge_t + 0.01  # never exactly one layer: at some heights it would fall between two
@@ -459,13 +472,13 @@ def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
     behind = lambda z: _box((-far, far), (-far, far), (z, far))
 
     # the arm: an outline with fillets at the root, extruded up from the bridge. It goes 1 mm into the wall
-    f, y_root = p.root_fillet, p.arm_l
+    f, y_root = p.root_fillet, p.arm_length(beta)
     outline = Pos((x0 + x1) / 2, (free_end + y_root + 1) / 2) * Rectangle(p.arm_t, y_root + 1 - free_end)
     for x, s in ((x0, -1), (x1, 1)):
         outline += Pos(x + s * f / 2, y_root + (1 - f) / 2) * Rectangle(f, 1 + f) - Pos(x + s * f, y_root - f) * Circle(f)
     arm = arms * extrude(Pos(0, 0, p.bridge_t - h) * outline, amount=2 * h - p.bridge_t) & behind(p.front_t + m.front_gap)
 
-    # the bridge: the arm's lowest layer is a single line from the root to the wall, the rest is built on it
+    # the bridge: the arm's lowest layer, from the root to the wall. The rest is built on it
     bridge = arms * _box(m.bridge_x, (m.y0 - 1, y_root + 1), (-h, -h + p.bridge_t)) & behind(p.front_t - 0.05)
     rib = arms * _box((x0, m.slot_x + 1), (free_end, free_end + 0.5), (-m.floor - 1, -h - m.rib)) if m.rib else None
 
