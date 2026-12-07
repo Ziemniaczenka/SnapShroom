@@ -1,5 +1,5 @@
 """pytest               about 4 minutes
-pytest -m slow       every size in steps of 15°, and 60 random parameter sets: about 5 minutes
+pytest -m slow       every size in steps of 15°, and 60 random parameter sets: about 8 minutes
 """
 
 import random
@@ -60,23 +60,24 @@ def test_preload():
         assert estimate(p)["rest bend mm"] == pytest.approx(p.preload, abs=0.02)
 
 
-@pytest.mark.parametrize("beta, values", [(0, dict(beam=0)), (-30, {}), (30, {}), (60, dict(rib=0.2)), (90, dict(rib=0.2)), (-90, dict(rib=0.2))])
+@pytest.mark.parametrize("beta, values", [(0, dict(beam=0)), (-30, {}), (30, {}), (60, {}), (90, {}), (-90, {}), (90, dict(rib=0))])
 def test_beam_and_rib(beta, values):
     """Both are only there at some angles: the sizes' own tests don't see every case."""
     p = replace(M, **values)
     assert check(p, beta) == []
-    assert bool(sf._arm_parts(p, beta).rib) == (p.rib > 0)
+    assert bool(sf._arm_parts(p, beta).rib) == (p.rib > 0 and abs(beta) >= 60)
 
 
-def test_double_pin():
+@pytest.mark.parametrize("flat, bottom_axis, area", [(True, Axis.Y, 8), (False, Axis.Z, 2)])
+def test_double_pin(flat, bottom_axis, area):
     """It sits in both sockets like a normal pin does, and the teeth don't notice its flat side."""
-    pin, socket = SnapDoublePin("M"), SnapSocket("M", 0)
+    pin, socket = SnapDoublePin("M", flat=flat), SnapSocket("M", 0)
     normal = (SnapPin("M") & socket).volume
     for side in (socket, mirror(socket, Plane.XY)):
         assert (pin & side).volume == pytest.approx(normal, rel=1e-3)
     assert pin.is_valid and len(pin.solids()) == 1
-    bottom = pin.faces().sort_by(Axis.Y)[0]
-    assert bottom.geom_type == GeomType.PLANE and bottom.area > 8
+    bottom = pin.faces().sort_by(bottom_axis)[0]  # lying on its flat side, or standing on a tip
+    assert bottom.geom_type == GeomType.PLANE and bottom.area > area
 
 
 @pytest.mark.parametrize("beta", (-5, 0, 5))
@@ -215,8 +216,10 @@ def test_test_bodies(version, size, beta, overrides):
         assert check(replace(SIZES[size], **{k: v for k, v in overrides.items() if k in PARAMS}), beta) == []
     for body in bodies.test_pair(size, beta, version, **overrides):
         assert len(body.solids()) == 1 and body.is_valid
-        assert islands(body, 0.2) == []
-        assert islands(body, 0.16, first=0.2) == []
+        # a pin printed tilted: the head's lower rim and the insides of the letters start in mid-air, small
+        allowed = 0.5 if 0 < getattr(body, "tilt", 0) < 90 else 0.0
+        for layer, first in ((0.2, None), (0.16, 0.2)):
+            assert all(area <= allowed for _, area in islands(body, layer, first=first))
 
 
 def test_notices_a_missing_bridge(monkeypatch):

@@ -2,21 +2,25 @@
 
     SnapTestSocket("M", beta=45, version="A")    the block, marked "M45A": size, beta, version
     SnapTestPin("M", beta=45, version="A")       its pin, with the same marking
+    SnapTestPin("M", 0, "A", tilt=90)            a pin printed lying (45: tilted). The plate stands on its edge
     test_pair("M", 45, "A", arm_l=3)             both, turned the way they're printed, side by side
 
 Besides values, some special bodies:
     window=True     a socket with a shaft over each arm: you can watch them. From above, or from below when the
                     opening faces up. No pin: use the one of the same socket without windows
-    double=True     two sockets and two loose double pins (one is a spare)
+    double=True     two sockets and two loose double pins (one is a spare). tilt=90: lying, 0: standing
+    tilt=45         the pin printed tilted, 90 = lying on a flat side (pins only: the socket is the normal one)
     old=True        the old Fusion socket or pin (needs reference/, not in git). beta 0 = "horizontal", 90 = "vertical"
 
-THE TEST PLATE: the TESTS list. One row = one printed pair. Give every set of values its own version
-and write it down in docs/test_prints.md: it's the only thing that tells two printed blocks apart.
+THE TEST PLATE: the TESTS list. One row = one printed pair. Give every set of values its own version, a
+letter that no earlier plate had, and write it down in docs/test_prints.md: it's the only thing that tells two
+printed blocks apart. Windows, and pins printed another way, keep the letter: the joint is the same.
 Short versions (a letter) make a big marking that prints well.
 The sockets with windows get their own file: print them in a bright color.
 
 Print as it lies, without supports, in 0.2 mm layers: the gaps and bridges are made for that.
-Every pin is the same within a size, but keep the pairs together: you'll see the wear of each.
+The pin is the same at every beta, but keep the pairs together: you'll see the wear of each.
+A double pin printed standing stands on its tip: give it a brim.
 
 Cells: Setup → The bodies → The test plate → Preview → Export.
 """
@@ -160,7 +164,11 @@ class SnapTestSocket(BasePartObject):
 
 
 class SnapTestPin(BasePartObject):
-    """The pin on a plate with the same wings. Marking on the plate's outer side. Joint: "mate"."""
+    """The pin on a plate with the same wings. Marking on the plate's outer side. Joint: "mate".
+
+    tilt: how it's printed. 0 = standing on the plate. 45 or 90 (lying): turned by Rot(X=tilt), and cut off
+    flat where it's on the bed. Lying, the pin gets a flat side facing -Y, as SnapDoublePin.
+    """
 
     def __init__(
         self,
@@ -169,6 +177,7 @@ class SnapTestPin(BasePartObject):
         version: str = "A",
         *,
         old: bool = False,
+        tilt: float = 0.0,
         rotation: RotationLike = (0, 0, 0),
         align: Align | tuple[Align, Align, Align] | None = None,
         mode: Mode = Mode.ADD,
@@ -178,15 +187,27 @@ class SnapTestPin(BasePartObject):
         p = pin.p
         if old:
             pin = old_bodies(variant, beta)[1]
+        if not 0 <= tilt <= 90:
+            raise ValueError(f"test pin: tilt {tilt} must be between 0 (standing) and 90 (lying)")
         width, height = GRIP_W, max(8.0, p.opening_d + 4)
-        outline = chamfer(Rectangle(width, height).vertices(), 0.8)
-        body = extrude(outline, amount=-WING_T) + pin
-        text = _marking(_name(variant, beta, version), width - 2.4, height - 1.6)
+        low, high = -height / 2, height / 2  # the plate along Y, and where its outer side has room for the marking
+        plate = low
+        if tilt:  # where the bed is, seen from the turned pin: under its flat side, or a bit under its base
+            t = radians(tilt)
+            bed = 0.05 - p.neck_d / 2 if tilt > 89.99 else -p.profile().base_r * sin(t) - 0.4
+            low = (bed + WING_T * cos(t)) / sin(t)  # there the outer side reaches the bed
+            high = max(high, low + height)
+            plate = bed / sin(t) - 0.5  # beyond where the inner side reaches the bed: cut off below
+        outline = chamfer((Pos(0, (plate + high) / 2) * Rectangle(width, high - plate)).vertices(), 0.8)
+        body = extrude(Pos(0, 0, -WING_T) * outline, amount=WING_T) + pin
+        text = Pos(0, (high + low) / 2) * _marking(_name(variant, beta, version), width - 2.4, high - low - 1.6)
         body -= extrude(Plane((0, 0, -WING_T), x_dir=(-1, 0, 0), z_dir=(0, 0, -1)) * text, amount=-ENGRAVE)
+        if tilt:
+            body &= Rot(X=tilt).inverse() * snapfit._box((-99, 99), (-99, 99), (bed, 99))
 
         super().__init__(part=body, rotation=rotation, align=align, mode=mode)
-        self.p = p
-        self.label, self.color = f"pin {_name(variant, beta, version)}", Color("orange")
+        self.p, self.tilt = p, tilt
+        self.label, self.color = f"pin {_name(variant, beta, version)}" + (f" tilt {tilt:g}" if tilt else ""), Color("orange")
         RigidJoint("mate", self, Location())
 
 
@@ -211,29 +232,32 @@ def _on_bed(body: Part, turn: Location, x: float = 0, y: float = 0) -> Part:
 
 def test_pair(variant: str | SnapParams, beta: float, version: str, x: float = 0, y: float = 0, **overrides: float) -> list[Part]:
     """Socket and pin as they are printed: the pin in front of the socket, standing upright."""
-    if overrides.pop("double", False):
-        socket, pin = SnapTestSocket(variant, beta, version, **overrides), SnapDoublePin(variant, **overrides)
+    overrides, tilt, double = dict(overrides), overrides.get("tilt", 0), overrides.get("double", False)
+    overrides.pop("tilt", None), overrides.pop("double", None)
+    if double:
+        socket, pin = SnapTestSocket(variant, beta, version, **overrides), SnapDoublePin(variant, flat=tilt > 89.99, **overrides)
         sockets = [_on_bed(socket, print_location(beta), x, y + dy) for dy in (10, -2)]
-        return sockets + [_on_bed(pin, Rot(X=90), x + dx, y - 11) for dx in (-5, 5)]
+        return sockets + [_on_bed(pin, Rot(X=tilt), x + dx, y - 11) for dx in (-5, 5)]
     socket = _on_bed(SnapTestSocket(variant, beta, version, **overrides), print_location(beta), x, y + 10)
     if overrides.get("window"):
         return [socket]
-    return [socket, _on_bed(SnapTestPin(variant, beta, version, **overrides), Location(), x, y - 5)]
+    return [socket, _on_bed(SnapTestPin(variant, beta, version, tilt=tilt, **overrides), Rot(X=tilt), x, y - 5)]
 
 
 # %% The test plate: one row = one printed pair (version, size, beta, values that differ from the table)
-RIB = dict(rib=0.2)  # the pin can't push the arm down
-GROOVE = dict(groove_r=0.55, to_neck=1.0, tip_l=1.7)  # a bigger groove and tooth: the pin is 0.3 longer
-WINDOW = dict(window=True)  # no pins: H's fit in W, K's in V
+FIRM, STRONG = dict(arm_t=1.0), dict(arm_t=1.2)  # thicker arms, the same pin
+THIN_FRONT = dict(front_t=0.4, to_neck=1.0)  # the pin's neck as deep as before, the arms 0.2 closer to the opening
+WINDOW = dict(window=True)  # no pins: use the pins of the same version
 TESTS: list[tuple[str, str, float, dict]] = [
-    *[("H", "M", beta, {}) for beta in (0, 45, -45, 90, -90)],
-    *[("J", "M", beta, RIB) for beta in (90, -90)],
-    *[("K", "M", beta, RIB | GROOVE) for beta in (0, 90, -90)],
-    ("D", "M", 0, dict(double=True)),
-    *[("W", "M", beta, WINDOW) for beta in (0, 45, -45, 90, -90)],
-    *[("V", "M", beta, WINDOW | RIB | GROOVE) for beta in (0, 90, -90)],
+    *[("Q", "M", beta, {}) for beta in (0, 45, -45, 90, -90)],
+    *[("Q", "M", 0, dict(tilt=tilt)) for tilt in (90, 45)],  # the same socket, the pin printed lying or tilted
+    *[("T", "M", beta, FIRM) for beta in (0, 90, -90)],
+    *[("U", "M", beta, STRONG) for beta in (0, 90, -90)],
+    *[("Y", "M", beta, THIN_FRONT) for beta in (0, 90, -90)],
+    *[("Q", "M", 0, dict(double=True, tilt=tilt)) for tilt in (90, 0)],
+    *[("Q", "M", beta, WINDOW) for beta in (0, 45, -45, 90, -90)],
+    ("Y", "M", 90, WINDOW | THIN_FRONT),
 ]
-
 
 def test_plate(tests: list[tuple[str, str, float, dict]] = TESTS, columns: int = 5) -> Compound:
     """All pairs on the build plate, ready for the slicer."""
@@ -251,7 +275,7 @@ def plates(tests: list[tuple[str, str, float, dict]] = TESTS) -> dict[str, Compo
     found = {}
     for window in (False, True):
         if rows := [test for test in tests if bool(test[3].get("window")) == window]:
-            found["test_plate_" + "".join(dict.fromkeys(test[0] for test in rows))] = test_plate(rows)
+            found["test_plate_" + "".join(dict.fromkeys(test[0] for test in rows)) + ("_windows" if window else "")] = test_plate(rows)
     return found
 
 

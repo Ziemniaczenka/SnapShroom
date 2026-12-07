@@ -17,7 +17,7 @@ case -= place * SnapSocketNegative("M", beta=beta)
 lid += place * SnapPin("M")
 ```
 
-**Status:** size M works at 0, ±45 and -90. At 90 only a version with a bigger tooth and a longer pin works so far; the next test plate tries that tooth with the short pin. S and L were never printed. See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
+**Status:** size M works at 0, ±45 and -90 (test plate 4, PETG). At 0 the arms can print badly: the bridge under them isn't anchored yet. At 90 only versions with the tooth lower on the arm worked, without much margin. S and L were never printed. See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
 
 ## How it works
 
@@ -26,14 +26,14 @@ lid += place * SnapPin("M")
 - **Each arm is built on a bridge,** a single line from its root to the wall. The bridges should break the first time you put the pin in.
 - **The side wall stops the arm** just behind its furthest position, so it can't be bent too far.
 - **The ceiling over the arms starts with straight bridges.** Curved lines in the air sag, and then the arms stick to the ceiling. There are 3–5 layers of air as well.
-- **The pin is the same for every `beta`.** It may need supports when it doesn't stand upright.
+- **The pin is the same for every `beta`.** It holds best printed standing. Tilted it holds a bit less, lying clearly less.
 
 ## What you get
 
 | | |
 | --- | --- |
 | `SnapPin("M")` | the pin: add it to a part |
-| `SnapDoublePin("M")` | a loose pin for two sockets, when neither part can have a pin. Printed lying on its flat side |
+| `SnapDoublePin("M")` | a loose pin for two sockets, when neither part can have a pin. Printed lying on its flat side, or with `flat=False` round and standing on a tip (holds much better; give it a brim) |
 | `SnapSocketNegative("M", beta)` | subtract it from a part: that makes the socket |
 | `SnapSocket("M", beta)` | a block with the socket and the thinnest walls: is there enough room in your part? |
 | `snapfit("M", beta)` | all three |

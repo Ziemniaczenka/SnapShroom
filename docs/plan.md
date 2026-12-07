@@ -1,53 +1,61 @@
 # Plan
 
-Where we are: K works at every angle (plate 3), H everywhere except 90. Results and causes: [test_prints.md](test_prints.md).
+Where we are (plate 4): 0, ±45 and -90 work. At 0 the arms print badly, because the bridge isn't anchored. 90 works only with Y's lower tooth (PETG, not PLA). Pins printed lying hold less than standing ones. Results and causes: [test_prints.md](test_prints.md).
 
-K's drawbacks: its pin is 0.3 longer (3.3), and at beta 0 the socket is 0.2 deeper (4.16, like the old one). Plate 4 tries to get K's advantages at H's size, adds strength variants with the same pin, and pins printed lying or tilted.
+## Plate 5 (proposal, waits for the OK)
 
-## 1. The model
+### 1. Bridges of two lines
 
-- [ ] **The table's M gets K's tooth with H's pin length:** `groove_r=0.55` (H: 0.4), `to_neck=0.8` and `tip_l=1.6` as H. A new pin, 3.0 long like H's.
-- [ ] **0.4 mm of air to the front wall at ±90** (now 0.6 at 90, 0.4 at -90). At 90 the tooth then sits on the arm exactly where K's does, and the socket gets 0.2 shallower: 3.6. At -90 nothing changes. Risk: the arms stick to the front wall above them. But at -90 they're printed on 0.4 of air on every plate, and nothing stuck.
-- [ ] **The rib under the arm (`rib=0.2`) at ±90 by default,** as in K. J says it isn't enough on its own, but K has it, so it stays until we know more.
+`bridge_w` as wide as the arm (0.8). Then the slicer draws a wall line along each side of the bridge, and each one is part of the loop around the hole beside it: anchored on the wall, as in U (plate 4), where it printed fine at every angle. All checks pass with it. Before export: check every bridge in the slicer again, with its printing order.
 
-| | Pin | Depth at 0 / 45 / -45 / 90 / -90 | Tooth at 90: from the arm's middle |
-| --- | --- | --- | --- |
-| H | 3.0 | 3.96 / 4.63 / 4.78 / 3.80 / 3.80 | 0.74 |
-| K | 3.3 | 4.16 / 4.63 / 4.85 / 3.80 / 3.80 | 0.54 |
-| **new M** | **3.0** | **3.96 / 4.63 / 4.78 / 3.60 / 3.80** | **0.54** |
-| old Fusion | 4.0 | 4.2 / – / – / 4.4 / 4.4 | |
+Risk: two lines are harder to break than one. E (plate 2) had two lines and its arms moved at 0. At 90 they could hold the arm's lower edge even more; K worked at 90 with one line, so if P fails at 90, that's the first suspect.
 
-## 2. Test bodies
+### 2. 90: K's arrangement at Q's size
 
-- [ ] **Pins printed another way:** lying on a flat side (as the double pin), and tilted by 45°. The plate with the wings then stands on its edge.
-- [ ] **Windows at 90 only over the arm's outer half,** so the floor under the tooth stays. You see the arm's outer face and the gap to the side wall.
+Y's front wall (0.4 instead of 0.6) and 0.6 of air between the arm and the front wall at ±90 (as K, instead of Q's 0.4). The arm and the tooth then sit like K's, but 0.2 closer to the face: the pin stays 3.0 long (Y's pin), and the socket is as deep as Q's. At 0 it's Y, which worked nicely there.
 
-## 3. Plate 4
+And one step further: the tooth another 0.2 lower on the arm, as in Y (`to_neck=1.2`). Its pin is 3.2 long, the socket at 0 is 0.2 deeper (4.16, like K; old Fusion 4.2), at 90 it's the same.
 
-All with the new M's pin, so every socket fits every pin. Letters that are new, so no body has the marking of an older one.
+### 3. The strong step: taller and longer arms
+
+Taller instead of thicker checks out in the estimate. Once the arm yields, its force grows with height × thickness², but the range it springs back over grows with length² / thickness. So thicker arms are stronger but spring over less (U: 0.13 mm). Taller and longer arms are stronger and spring over more:
+
+| At 90 | Pull-out | Springs over | First push | Depth at 90 |
+| --- | --- | --- | --- | --- |
+| P | 7.8 N | 0.20 mm | 20 N | 3.6 |
+| arms 1.2 thick (U) | 15 N | 0.13 mm | 53 N | 3.6 |
+| arms 2.8 high, 3.2 long | 11 N | 0.32 mm | 17 N | 4.4 |
+
+At ±90 the length costs no depth, only room beside the socket. It needs a new value, `arm_l90`, like `arm_h90`. At -90 the socket is 0.2 deeper than at 90, so `arm_h90=2.6` to stay at 4.4. At 0 the arm can't get taller (the opening limits it), so there the strong step stays thicker, like U. More than that at 0: a bigger size.
+
+### 4. Pins that hold the same, however they're printed
+
+Why lying pins are weaker, best guess: after the first click only the head's outermost 0.2 mm holds (the arm stays bent by the rest). On a standing pin that's a few layer edges across the pull. On a lying pin the layers run along it where the teeth touch, and the rim is as round as designed.
+
+Ideas that keep one pin for every orientation:
+
+- **Arms that spring over more** (section 3): a 0.05 mm difference at the rim then counts for less. That doesn't help against the friction of layer edges: in the estimate, friction alone can double the force (0.15 → 0.5: 6 → 11 N).
+- **Tune the medium step with a lying pin.** Then no pin is weaker than medium, and standing ones are a bit stronger. Check that standing pins don't smear the teeth.
+- **The README recommends standing pins,** and double pins standing on a tip (with a brim).
+
+### What's on it
+
+Only three single letters are left that don't look like a digit or a size: P, X, Z. After that, two letters.
 
 | Version | What it is | Printed at |
 | --- | --- | --- |
-| Q | the new M | 0, ±45, ±90 |
-| T | Q with thin arms (`arm_t=0.7`): softer. Estimated at 0: 6 N to pull out instead of 8 | 0, 90 |
-| U | Q with thick arms (`arm_t=1.0`): firmer, 11 N | 0, 90 |
-| Y | Q at 0, its pin printed lying | 0 |
-| Z | Q at 0, its pin printed at 45° | 0 |
-| P | two Q sockets and the double pin (one spare) | 0 |
-| X | Q with windows: own file, bright color | 0, ±45, ±90 |
+| P | the new M: sections 1 and 2 | 0, ±45, ±90. At 0 also with a lying pin, and the double pin standing |
+| X | P with the tooth 0.2 lower, its own pin (3.2) | 90 |
+| Z | the strong step: at ±90 arms 2.6 high and 3.2 long, at 0 1.2 thick | 0, ±90 |
+| P, X windows | | 90 |
 
-What it should tell:
-
-- Q at 90: is K's tooth enough without K's longer pin? Q at 0: does it last like M0K?
-- T and U: is that a useful range for "easy to remove" and "firm"? Do the thick arms shear their teeth or stay bent?
-- Y and Z against Q at 0: is a pin weaker when printed lying or tilted? Then the pin needs its own values for that.
-- P against Y: does the double pin cost more than lying?
-- X: do the arms reach the side wall? Do the bridges break?
+Socket depth at 0 / 45 / -45 / 90 / -90: P 3.96 / 4.43 / 4.72 / 3.60 / 3.80 (old Fusion 4.2 / – / – / 4.4 / 4.4).
 
 ## Later
 
-- **Strength variants in the code:** after T and U, a simple way to ask for them, with the same pin.
-- If Q fails at 90: the arms may stick to the front wall (0.4 of air). Then back to 0.6, and K's deeper tooth.
+- **Strength in the code:** a simple way to ask for the strong step (`strength="strong"` or similar), with the same pin.
+- **A dowel version of the bigger pins:** they pull out easily at an angle because the head is short. Good for most uses, but a pin that carries a load, also bending, needs a long round shaft that fits the hole closely, with the snap at its end.
+- **PLA:** the arms bend too far for it (about 10 % at the root, PLA breaks at a few %). Longer arms help, at ±90 for free. A PLA table may need a smaller bite.
 - The sizes S and L: not printed yet. Only when M works at every angle.
 - README: how to place the sockets so a part can be pried off.
 - Force numbers from a real measurement (a luggage scale) instead of the estimate.

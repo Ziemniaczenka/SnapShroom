@@ -107,7 +107,7 @@ New in all of them, compared to E:
 | M-90W, M-90V | Don't have that problem |
 | M0W, M45W, M-45W, M0V | Not noted yet |
 
-All H except M90H work over many cycles.
+All H except M90H work over many cycles. All windows were tried with M0H's pin: right for W, but V needs K's longer pin.
 
 **What we learned**
 
@@ -115,9 +115,64 @@ All H except M90H work over many cycles.
 - **-90 works in every version,** E didn't. The difference: arms 2.0 high instead of 1.4, the closer side wall, the bridge of one line.
 - **At 90 only K works.** The rib alone (J) doesn't help; K has the rib and a bigger tooth that sits 0.2 deeper.
 - **Why 90 is different from -90** (from the windows and the geometry; not proven yet): the bridge is always the arm's lowest layer. At -90 the tooth is at the arm's lower edge, next to the bridge, so the pin pushes the arm aside. At 90 the tooth is at the upper edge, 1.7 mm away from the bridge, and the pin pushes it down. Then the arm twists around its lower edge instead of bending: what M90W and M90V show. In H the tooth is even cut flat by the arm's upper edge. K's tooth is lower and rounder.
-- **The windows at 90 change the socket:** from below they take away the floor under the arm and a part of the hole's wall. Even K fails then (M90V), while M90K works. So at 90 they show the failure, but not whether a version works.
+- **M90W fails like M90H,** and the window shows how: one arm turns aside. **V says nothing,** it was tried with H's pin, which is shorter and has a smaller groove than K's.
+- **Even K at 90 doesn't have enough margin** for other printers and filaments. 90 needs more than "works on this printer".
 - **The bigger tooth lasts longer** at 0 too: M0K keeps its force, M0H gets light and its teeth wear.
 - **The double pin is light.** Its sockets are H's, and M0H gets light as well. The pin is printed lying: is that weaker? Plate 4 tests both.
+- **Pulling at an angle is much easier than straight,** because the head is short. Good for most uses (a part comes off when you pry it). Where it shouldn't, a bigger pin could get a dowel version that also carries bending: see [plan.md](plan.md).
+
+## Plate 4: Q, T, U, Y (results from Dec 7, 2026)
+
+Two files in `out/`: `test_plate_QTUY` with the pairs, and `test_plate_QY_windows` with the sockets that have windows (no pins: use the Q pins, and the M90Y window takes the Y pin). Print the windows in a bright color. The double pin printed standing stands on its tip (2.8 mm²): give it a brim. Printed in black PETG, and a few bodies again in PLA (the gaps are made for PETG).
+
+New in all of them, compared to H:
+
+- **K's tooth with H's pin length** (the table's M now): `groove_r=0.55`, `to_neck=0.8`, `tip_l=1.6`. Every Q, T and U socket fits every Q pin.
+- **0.4 mm of air to the front wall at ±90** (was 0.6 at 90). At 90 the tooth then sits 0.2 lower on the arm, away from its upper edge, as in K. The socket is 0.2 shallower there.
+- **The rib under the arm's free end at ±90** by default (`rib=0.2`), as in K.
+
+| Version | What it is | Printed at | Pull-out, estimated |
+| --- | --- | --- | --- |
+| Q | the table's M | 0, ±45, ±90. At 0 also: the pin printed lying (its plate stands on an edge, the pin has a flat side), and tilted by 45 (the plate's edge is cut at an angle) | 8 N |
+| T | Q with arms 1.0 thick: the "strong" step? Same pin | 0, ±90 | 11 N |
+| U | Q with arms 1.2 thick, a bridge of two lines: the "strong" step? Same pin | 0, ±90 | 15 N |
+| Y | Q with a 0.4 front wall instead of 0.6, and the pin's neck 0.2 deeper: at 90 the tooth sits another 0.2 lower on the arm. Socket as deep as Q at 0, 0.2 shallower at ±45 and ±90. **Its own pin** (the head is the same, the cone differs a little) | 0, ±90 | 8 N |
+| Q double | two Q sockets and two double pins, one row lying on their flat side, one row standing on a tip | 0 | |
+| Q windows | Q with windows | 0, ±45, ±90 | |
+| Y window | Y with windows, with the Y pin | 90 | |
+
+Socket depth at 0 / 45 / -45 / 90 / -90: Q, T, U 3.96 / 4.49 / 4.78 / 3.60 / 3.80, Y 3.96 / 4.36 / 4.65 / 3.40 / 3.60 (H: 3.96 / 4.63 / 4.78 / 3.80 / 3.80, old Fusion 4.2 / – / – / 4.4 / 4.4).
+
+The three M0Q pins have the same marking: the standing one has a normal plate, the lying one a flat side, the tilted one a slanted edge. All four Q sockets at 0 are the same.
+
+| Body | PETG (black) | PLA |
+| --- | --- | --- |
+| M0Q (3 sockets) | Arms and teeth print ugly in all three, but they work (one started failing after many cycles). Medium with the standing pin, slightly less with the tilted one, less with the lying one | Strong at first, medium after many cycles. Works well |
+| M45Q | Medium to strong click at first, then medium. Prints nicely | **One arm broke** at the first click |
+| M-45Q | Like M45Q | Works, medium |
+| **M90Q** | **The arms smear at the first push: no click** | **An arm turns aside: no click** |
+| M-90Q | Works, medium | Strong at first, then medium. Works |
+| M0T | One tooth printed very badly, hardly any force: says nothing | |
+| **M90T, M-90T** | **One tooth smeared at the first push: no click** | |
+| M0U | Works, medium to strong. For a strong step it could be stronger | |
+| M-90U | No click the first time, then fine. Drops quickly from strong to medium | |
+| **M90U** | **A tooth smeared and an arm bent: destroyed** | |
+| M0Y | One arm printed slightly badly. Works: nice medium, also after many cycles | |
+| **M90Y** | **Works, nice medium** | **An arm turns aside: no click** |
+| M-90Y | Works, but drops quickly from medium to low | |
+| Double pin | Lying: very weak. Standing: nice medium | |
+| Windows M0Q | The arms printed fine, but one bridge fell down: it hangs on one end only | |
+| Windows M90Q | One arm turned aside: no click | |
+| Windows M90Y | Works | |
+
+**What we learned**
+
+- **The bridge isn't anchored.** In the slicer a bridge of one line is a path of its own: it starts right at the edge of the wall, nothing is printed on the wall before it (OrcaSlicer with plate 4's bodies, and the slicer the plate was printed with). At 0 its front end also lands where the opening's cone starts. U's bridge (0.7 wide) became two lines, and each one is part of the loop around a hole (11–74 mm long, a run on the wall before or after it): M0U printed fine. At ±45 and ±90 the single line ends on a solid wall and printed fine. The window that fell is the same problem.
+- **90 still fails,** also with thicker arms and in PLA. Only Y works (PETG, also with a window): its tooth sits 0.66 below the arm's upper edge, Q's 0.46. K (plate 3) worked with Q's tooth position, but had 0.6 of air between the arm and the front wall instead of 0.4. At 90 the front wall starts with a bridge layer over the arms, which can sag onto them over 2 layers of air. So probably both matter: where the tooth sits on the arm, and the air above it.
+- **-90 works** in every version, in PETG and PLA. Y drops quickly there. **±45 work** in PETG.
+- **The arms yield.** Estimated: at the first click the arm bends 0.55 mm and stays bent 0.35 (U: 0.42). After that only about 0.2 mm springs (U: 0.13). That's why the force drops after the first clicks, and why 0.1 mm at the head's rim makes a big difference. In PLA it's too much: the strain at the root is about 10 % at the first click, and PLA breaks at a few % (M45Q).
+- **Thicker arms aren't the strong step:** at 90 T and U fail like Q. At 0 U works, medium to strong, but springs over only 0.13 mm.
+- **Pins: standing > tilted > lying,** the double pin too. A standing pin's head is a few layer edges across the pull. A lying pin is touched where its layers run along the pin, and its rim is round as designed. The double pin standing on its tip has one head printed upside down and still held well: so it's probably the layer edges, not the overhang under the head. (Best guess.)
 
 ## Old Fusion 360 version
 

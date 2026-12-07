@@ -87,7 +87,7 @@ class SnapParams:
     overhang: float = 30.0  # gamma: flattest slope that prints without support, from horizontal
     gap_top: float = 0.8  # air above the arm: the ceiling sags
     gap_bottom: float = 0.6  # air below the arm
-    gap_front: float = 0.6  # air to the front wall, when it's the ceiling (beta = 90). At -90 it's the floor: 0.2 less
+    gap_front: float = 0.4  # air to the front wall at ±90: above the arm at 90, below it at -90
     gap_xy: float = 0.4  # between the arm's free end and the wall, when printed side by side
     bridge_t: float = 0.2  # one layer. The arm's lowest layer is a single line from the root to the wall, the rest
     #   is built on it. It should break off the wall at the first use: until then, the arm can't bend freely.
@@ -97,7 +97,7 @@ class SnapParams:
     #   wider by itself, so the arm's outer lines still have something to lie on
     beam: float = 0.5  # only near beta = 0 (up to ±30): first a beam this wide beside the hole, then the ceiling on
     #   top of it, across the arms. Everywhere else, or with 0: the ceiling is laid along the arms
-    rib: float = 0.0  # only near ±90 (from ±60): a rib under the arm's free end, this far below it, so the pin can't
+    rib: float = 0.2  # only near ±90 (from ±60): a rib under the arm's free end, this far below it, so the pin can't
     #   push the arm down. 0.2 = one layer of air. 0 = no rib
     wall: float = 0.8  # least material around the socket
 
@@ -118,7 +118,7 @@ class SnapParams:
         need(self.gap_front > 0.3, f"gap_front {self.gap_front} is too small: the arms would fuse with the front wall")
         need(self.gap_side >= max(self.bite, 0.4), f"gap_side {self.gap_side} must be at least {max(self.bite, 0.4):.2f}: so far the arm bends, and closer than 0.4 it fuses with the wall")
         need(0.3 <= self.bridge_w <= self.arm_t, f"bridge_w {self.bridge_w} must be between 0.3 and arm_t {self.arm_t}")
-        need(self.rib == 0 or LAYER <= self.rib < min(self.gap_bottom, self.gap_front - LAYER), f"rib {self.rib} must be 0 or from {LAYER} to less than the air under the arm")
+        need(self.rib == 0 or LAYER <= self.rib < min(self.gap_bottom, self.gap_front), f"rib {self.rib} must be 0 or from {LAYER} to less than the air under the arm")
         need(self.tooth_w / 2 + self.gap_xy < self.opening_d / 2, f"tooth_w {self.tooth_w} is too wide for opening_d {self.opening_d}")
         need(self.arm_l > self.tooth_w / 2 + self.root_fillet, f"arm_l {self.arm_l} is shorter than the tooth")
         need(self.arm_l > self.arm_t, f"arm_l {self.arm_l} must be longer than arm_t {self.arm_t}")
@@ -208,9 +208,9 @@ class SnapParams:
         )  # fmt: skip
 
 
-SIZES: dict[str, SnapParams] = {  # the table's rows. Only M has been printed, and it works at 0 and 45 so far
+SIZES: dict[str, SnapParams] = {  # the table's rows. Only M has been printed: see docs/test_prints.md
     "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=0.8, tip_l=1.5, front_t=0.4, arm_h=1.2, arm_h90=1.4, arm_l=2.4, tooth_w=1.6, preload=0.15, gap_top=0.6),
-    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=0.8, tip_l=1.6),
+    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=0.8, tip_l=1.6, groove_r=0.55),
     "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.0, tip_l=1.7, arm_h=2.4, arm_h90=2.4, tooth_w=2.4),
 }
 
@@ -311,7 +311,7 @@ def _room(p: SnapParams, beta: float) -> SimpleNamespace:
     h = p.arm_height(beta) / 2
 
     # the arm is as deep as the tooth, or deeper if it needs the air behind the front wall (near ±90)
-    air = p.gap_front if beta > 0 else p.gap_front - LAYER
+    air = p.gap_front
     arm_z = max(p.tooth_z, p.front_t + (h + air) * steep)
     shift = (arm_z - p.tooth_z) * steep  # how far the tooth is off the arm's middle: up (beta > 0) or down
     nose, slope = p.groove_r - p.tooth_gap, p.bridge_t + (p.arm_x - p.nose_r) * tan(radians(p.overhang))
@@ -538,8 +538,9 @@ class SnapDoublePin(BasePartObject):
     """A loose pin for two sockets, when neither part can have a pin. Two pins, base to base.
 
     Origin: its middle, where the two parts touch. Joint: "mate" at the origin, as the pin's.
-    It has a flat side (towards -Y) to lie on when printing, `Rot(X=90) * pin`: then its layers run along
+    flat=True: a flat side (towards -Y) to lie on when printing, `Rot(X=90) * pin`: then its layers run along
     the pin. Plug it in with the flat side facing up or down, as the sockets are printed, never the arms.
+    flat=False: round, printed standing on one of its ends.
     """
 
     def __init__(
@@ -549,12 +550,14 @@ class SnapDoublePin(BasePartObject):
         rotation: RotationLike = (0, 0, 0),
         align: Align | tuple[Align, Align, Align] | None = None,
         mode: Mode = Mode.ADD,
+        flat: bool = True,
         **overrides: float,
     ):
         p = _params(variant, overrides)
-        flat = p.neck_d / 2 - 0.05  # the neck just touches the bed too: one long first layer
         pin = _pin(p)
-        body = (pin + mirror(pin, Plane.XY)) & _box((-99, 99), (-flat, 99), (-99, 99))
+        body = pin + mirror(pin, Plane.XY)
+        if flat:  # the neck just touches the bed too: one long first layer
+            body &= _box((-99, 99), (0.05 - p.neck_d / 2, 99), (-99, 99))
         super().__init__(part=body, rotation=rotation, align=align, mode=mode)
         self.p = p
         self.label, self.color = f"snap double pin {variant if isinstance(variant, str) else 'custom'}", Color("orange")
