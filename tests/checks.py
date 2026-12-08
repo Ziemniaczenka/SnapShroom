@@ -135,7 +135,7 @@ def check(p: SnapParams, beta: float) -> list[str]:
     free = m.plane * sf._box((-99, 99), (-99, m.y1 - p.gap_xy - p.root_fillet), (-99, 99))
     bridge_layer = m.plane * sf._box((-99, 99), (-99, 99), (-m.h, -m.h + p.bridge_t))
     arm = ((side.arm + side.tooth) & free) - bridge_layer
-    need = min(p.gap_xy, p.gap_side, p.gap_bottom, p.gap_top, p.gap_front - sf.LAYER)
+    need = min(p.gap_xy, p.gap_side, p.gap_bottom, p.gap_top, min(p.gap_front, p.gap_front_down) - sf.LAYER)
     if (d := arm.distance_to(solid_walls)) < need * 0.95:
         problems.append(f"arm: only {d:.3f} to the walls, {need:.3f} planned")
     if side.rib and (d := (side.arm + side.tooth + side.bridge).distance_to(side.rib)) < p.rib * 0.95:
@@ -278,10 +278,11 @@ def random_params(rng: random.Random) -> SnapParams:
                 front_t=scale("front_t"), groove_r=scale("groove_r", 0.6, 1.5), release_angle=rng.uniform(30, 90), head_fillet=scale("head_fillet", 0.3, 2),
                 arm_t=scale("arm_t"), arm_h=scale("arm_h"), arm_h90=scale("arm_h90"), arm_l=scale("arm_l"), arm_l90=scale("arm_l90", 0.75, 1.5), tooth_w=scale("tooth_w"),
                 root_fillet=scale("root_fillet", 0.3, 2), preload=scale("preload", 0, 1.5), gap_top=scale("gap_top", 0.6, 1.2),
-                gap_bottom=scale("gap_bottom", 0.6, 1.2), gap_front=scale("gap_front", 0.7, 1.3), gap_side=scale("gap_side", 0.7, 1.5),
+                gap_bottom=scale("gap_bottom", 0.6, 1.2), gap_front=scale("gap_front", 0.7, 1.3), gap_front_down=scale("gap_front_down", 0.7, 1.3), gap_side=scale("gap_side", 0.7, 1.5),
                 bridge_w=scale("bridge_w", 0.5, 1.2), beam=rng.choice([0, 0.5]), rib=rng.choice([0, 0.2]), overhang=rng.uniform(20, 50),
             )  # fmt: skip
-            if all(sf._arm_h_needed(p, beta) <= p.arm_height(beta) for beta in range(-90, 91, 5)):  # _room() raises if it doesn't fit
+            fits = lambda beta: sf._arm_h_needed(p, beta) <= p.arm_height(beta) and sf._first_touch(p, beta) >= p.first_touch
+            if all(fits(beta) for beta in range(-90, 91, 5)):  # _room() raises if it doesn't fit
                 return p
         except ValueError:
             continue

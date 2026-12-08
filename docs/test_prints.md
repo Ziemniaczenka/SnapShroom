@@ -1,6 +1,6 @@
 # Test prints
 
-One row per version letter. The bodies come from `TESTS` in [tools/test_bodies.py](../tools/test_bodies.py). Marking: size, beta, version (`M-45A`).
+One row per version. The bodies come from `TESTS` in [tools/test_bodies.py](../tools/test_bodies.py). Marking up to plate 5: size, beta, version letter (`M-45A`). From plate 6 on: a version number of two digits that stands for size and values, then beta (`22-45`, `22 90`). A test block with all five angles only carries the number.
 
 **What to note for each pair:** Is the click weak, good or too strong? After about 30 cycles: how much force is left, is there a gap, does it pivot, are the teeth worn or sheared? Only then the arms with tweezers, gently: do they move and spring back? (Not before the first click: nobody does that in normal use.)
 
@@ -209,27 +209,137 @@ Socket depth at 0 / 45 / -45 / 90 / -90 (old Fusion: M and L 4.2 / – / – / 4
 | --- | --- |
 | M0P, M-45P, M-90P | Nice medium click |
 | **M45P** | **One arm bent at the first push: destroyed** |
-| **M90P** | **Both arms smeared at the first push: destroyed** |
-| M90X | Works, medium click |
+| **M90P** | **Destroyed at the first push. The window shows how: both arms turn aside (the teeth don't smear)** |
+| M90X | Works great, medium click |
 | M0Z, M-90Z | Work, strong. Weaker after 20+ cycles, because the pin's edge wears round: fine |
 | **M90Z** | **Both teeth smeared: dead** |
 | S0P, S45P, S-45P, S-90P | Work, medium. Slightly weaker after many cycles (the pin wears round): fine |
 | **S90P** | **Both arms smeared at the first push: destroyed** |
 | L0P, L-45P, L90P, L-90P | Nice medium |
-| **L45P** | **Strong at first, then quickly light: the pin turns freely, like in a bearing. Probably the arms stayed bent out** |
-| M0P with the lying pin, windows | Not noted yet |
+| **L45P** | **Strong at first, then quickly light: the pin turns freely, like in a bearing. The teeth still stick into the hole, one is slightly squashed** |
+| M0P with the lying pin | Works, about as strong as with the standing pin |
 
 **What we learned**
 
-- **At 90 it's where the pin first touches the tooth.** Computed for every version printed at 90 since plate 3 (the tooth's code hasn't changed since then): the head's dome first touches the tooth 0.06 below the arm's upper edge in Q, P and Z, and 0.19 in S. All of them smeared. In H and J the touch was even closer to the edge. In Y, X and L the first touch is 0.26–0.27 below the edge, and all of them work. The arm's upper edge is its last layer: the pin smears it when it touches it first. One layer lower, it works. Only K (0.07) worked once anyway.
+- **At 90 it's where the pin first touches the tooth.** Computed for every version printed at 90 since plate 3 (the tooth's code hasn't changed since then): the head's dome first touches the tooth 0.06 below the arm's upper edge in Q, P and Z, and 0.19 in S. All of them failed: in M90P's window both arms turn aside. In H and J the touch was even closer to the edge. In Y, X and L the first touch is 0.26–0.27 below the edge, and all of them work. The arm's upper edge is its last layer, with nothing above it: where the pin touches it first, the arm turns instead of bending. One layer lower, it works. Why exactly is a guess, the rule fits every M, S, L and Z printed at 90. Only K (0.07) worked once anyway.
 - **The air above the arm doesn't decide it:** Y worked with 0.4, P failed with 0.6. The 0.6 of plate 5 was a wrong conclusion from Q and K. What 0.6 really did: it moved the arm 0.2 further from the front wall, and so its upper edge came 0.2 closer to the tooth (the pin decides where the tooth is). The height above the bridge doesn't decide it either: L works with its first touch 2.13 above it, P fails at 1.94.
 - **At 45 the two-line bridge is the suspect.** M45 worked on plates 2 to 4 (E, H, Q). For the pin, P at 45 is the same as Q: it first touches the tooth at the same spot (1.31 above the bridge and 0.69 below the upper edge; Q: 1.33 and 0.67). What changed is the bridge: two anchored lines instead of one loose one. At +45 the first touch is in the arm's upper half, at -45 in its lower half, close to the bridge (0.7 above it), and -45 works everywhere. S's arms are low (first touch 0.85 above the bridge): S45 works. One body each, so it may also be chance.
 - **The strong step works** (Z at 0 and -90), with P's pin. At 90 it fails for the same reason as P, not because of its arms.
 - **S and L work** at 0, -45 and -90, S also at 45. L at 90 works because its pin's neck is deeper, which puts the tooth lower on the arm.
+- **L45P lost its preload:** the teeth still reach into the hole, so the arms didn't stay open, but bent enough that they don't press on the pin any more (the pin turns freely).
 - **Wear:** after 20+ cycles the force drops a bit because the pin's edge wears round, not because of the arms.
+- **The lying pin is as good as the standing one now** (M0P). On plate 4 (M0Q) it was clearly weaker.
+
+## Plate 6: blocks 22–24, and 25–27 (results from Dec 8, 2026)
+
+Two files in `out/`: `test_plate_22-27` with the blocks and pairs, and `test_plate_22-25_windows` with two sockets that have windows (no pins: use a 22 or 25 pin). Print as it lies, without supports.
+
+**New: test blocks.** One block per version with all five sockets: 90 on top, 45 on the upper chamfer, 0 in front, -45 on the lower chamfer, -90 underneath. The marking on the back is only the number; the face tells the angle. Each socket is moved a bit along its face, so its arms start on a whole layer. Five pins beside it, marked with number and angle (`22-45`): they're all the same pin, but keep each one with its socket to see the wear. M's block is 9 × 14 × 20 mm.
+
+**New markings:** a number of two digits for the version (it stands for size and values), then the angle: `22 90`, `22-45`. The numbers go on from the 21 letters before.
+
+New in the table, from plate 5:
+
+- **0.4 mm of air between the arm and the front wall with the opening up** (`gap_front`; Y had 0.4 and worked). With the opening down it stays 0.6 (`gap_front_down`, S 0.4): -90 works.
+- **A check:** with the opening up, the pin must first touch the tooth at least 0.25 below the arm's upper edge (`first_touch`). The table now has 0.26 (M), 0.29 (S), 0.47 (L) at 90.
+- **S: the pin's neck 0.1 deeper** (`to_neck=0.9`, pin 2.8 long) and the arms 0.1 shorter at 0 (`arm_l=2.3`): the socket stays 3.66 deep at 0. With the deeper tooth, the arms at ±90 must be 0.1 higher (`arm_h90=1.5`), or the slope under the tooth reaches the face that holds the pin between 55 and 63.
+
+| Version | What it is | Printed at |
+| --- | --- | --- |
+| 22 | the table's M. At 90 it's Y's socket with the two-line bridge. At 45 the arm sits 0.1 closer to the front wall than in P | block, and 45 once more |
+| 23 | the table's S, with its new pin | block |
+| 24 | the table's L. At 90 the first touch is 0.47 below the arm's upper edge (P: 0.27), the socket 0.2 shallower | block |
+| 25 | 22 with the bridge of plates 2 to 4: one line (`bridge_w=0.5`) | 45, twice |
+| 26 | 22 with the strong step's arms at ±90 (as Z: `arm_h90=2.6, arm_l90=3.2`) | 90 |
+| 27 | 24 with one line | 45 |
+| 22, 25 windows | with windows | 45 |
+
+Socket depth at 0 / 45 / -45 / 90 / -90 (old Fusion: M and L 4.2 / – / – / 4.4 / 4.4, S 3.73 at 0):
+
+| | 0 | 45 | -45 | 90 | -90 |
+| --- | --- | --- | --- | --- | --- |
+| 22, 25 (M) | 3.96 | 4.36 | 4.72 | 3.40 | 3.80 |
+| 23 (S) | 3.66 | 3.92 | 4.10 | 3.10 | 3.20 |
+| 24, 27 (L) | 4.16 | 4.70 | 5.00 | 3.80 | 4.20 |
+| 26 (M strong) | | | | 4.00 | |
+
+**What to look at:**
+
+- 90: do 22, 23, 24 and 26 click now, and keep working?
+- 45: two lines (22 twice, 24) against one line (25 twice, 27). In the windows: do the arms bend out, down, or turn?
+- S with its new pin: does it work at every angle again?
+- The blocks: do they print well (the -45 face, the marking), and are they easy to test?
+
+| Body | Result (PETG) |
+| --- | --- |
+| Block 22 (M) at 0, 45, -45, -90 | Work great |
+| **Block 22 at 90 (on top)** | **One arm squashed and broken** |
+| Block 23 (S) at 0, 45, -45, -90 | Work great |
+| **Block 23 at 90** | **Broken at the first push, probably the teeth squashed** |
+| Block 24 (L), all five | Work great. After many cycles a little weaker, because the pin's head wears round. Fine for the medium step; for a strong step with the same pin it may be too little |
+| **25 (M45, one line)** | **In one of them one arm printed very badly.** It works, sort of: not a solution |
+| 26 (M90, the strong step's arms) | Works fine |
+
+**What we learned**
+
+- **The bridge stays two lines wide.** Block 22 at 45 works with two lines, and one line printed badly again (25). Why P broke at 45 on plate 5 stays open: chance, or its 0.6 of air above the arm (22 has 0.4).
+- **The block works:** all five angles in one body, easy to test. The chamfers for ±45 print fine.
+- **At 90, 0.26 below the arm's upper edge isn't enough.** 22 (first touch 0.26) and 23 (0.29) failed. Y (plate 4), X and L (plate 5) and 26 worked with 0.26–0.27, and 24 (L) works with 0.47. So between 0.26 and 0.29 it failed twice in six: chance decides.
+- **Maybe short layers make it harder:** both failures were on top of a block, everything that worked at about 0.26 was a socket alone. Higher than about 5 mm only the blocks are left, and the slicer slows down to its least time per layer for PETG, 12 s. Sliced in OrcaSlicer, the arms at 90 printed in about 12 s per layer on top of the blocks, 26's arms in 13–25 s, X's and L's on plate 5 in 26–63 s, Y's on plate 4 in 36–108 s. But the 45 sockets also print in 12 s layers, and they work.
+- **26 works at 0.26:** its arms are longer, so the pin pushes less hard. That alone isn't enough: Z had the same arms and failed at 0.06.
+- **Only a deeper neck moves the first touch** (computed): 0.1 deeper neck, 0.1 lower first touch. The tip's shape hardly matters: a tip 0.3 longer moves it by 0.03, a wider round edge by -0.005.
+
+## Plate 7: blocks 28 and 29, and M and S at 90 (built Dec 8, 2026, not printed yet)
+
+Two files in `out/`: `test_plate_28-29` with the blocks, their pins and the sockets alone, and `test_plate_28-29_windows` (no pins: use those of the same number). Print as it lies, without supports.
+
+New in the table, from plate 6:
+
+- **M and S: the neck 0.2 deeper,** so at 90 the pin first touches the tooth 0.46 (M) and 0.48 (S) below the arm's upper edge, like L (0.47). M's pin is now 3.2 long (`to_neck=1.2`, the same pin as X on plate 5), S's 3.0 (`to_neck=1.1`).
+- **S: the arms at 0 are 0.15 shorter** (`arm_l=2.15`), or the deeper tooth would make the socket deeper than the old one: 3.71 deep, the old one 3.73. Estimated: the first push 13.5 N instead of 12, after the first click the same 5.4 N.
+- **S: 0.6 of air under the arm at -90,** as M and L (it was 0.4: with the old neck the tooth didn't fit with 0.6).
+- **The check: `first_touch=0.45`** (it was 0.25).
+- **The block has 3 pins, marked only with the number.** They are all the same.
+
+The plate is small, so every socket at 90 prints in short layers (the slicer's 12 s), on the block and alone: harder than plates 4 and 5. Every bridge line is part of a longer wall path (checked in the sliced plate, as on plate 6).
+
+| Version | What it is | Printed at |
+| --- | --- | --- |
+| 28 | the table's M, neck 0.2 deeper | block, 90 twice alone (no pin: use the block's), 90 with windows |
+| 29 | the table's S, neck 0.2 deeper, arms at 0 shorter | block, 90 twice alone, 90 with windows |
+
+L stays as it is (24 works everywhere).
+
+Socket depth at 0 / 45 / -45 / 90 / -90 (old Fusion: M and L 4.2 / – / – / 4.4 / 4.4, S 3.73 at 0):
+
+| | 0 | 45 | -45 | 90 | -90 |
+| --- | --- | --- | --- | --- | --- |
+| 28 (M) | 4.16 | 4.56 | 4.85 | 3.50 | 3.80 |
+| 29 (S) | 3.71 | 4.07 | 4.25 | 3.30 | 3.40 |
+| L (24) | 4.16 | 4.70 | 5.00 | 3.80 | 4.20 |
+
+**What to look at:**
+
+- 90, in the block and alone (three of each size): do 28 and 29 click, and keep working? If only the sockets alone work, the top of a block is harder for another reason than the layer time.
+- The other angles with the new pins: still as good as 22 and 23? S at 0 pushes in a bit harder now.
+- If 90 fails: the windows show how (the arms turn aside, or the teeth get squashed).
 
 ## Old Fusion 360 version
 
 Most of the old prototypes have fused arms too (0.2 mm of air above and below), in a few one or both arms move.
 
 What went wrong with it in use: teeth shear off (probably when the arms are too stiff), arms stay bent or get stuck open, and after many uses a gap of 0.5–1 mm along the pin.
+
+**Size, old and new** (Dec 8, 2026, the table of plate 7). The room the socket takes in your part: the negative's bounding box, x (the way the arms bend) × y × depth along the pin, in mm. A block around it adds the same walls to both. The old "vertical" was one socket for 90 and -90.
+
+| | Old Fusion | New | Box volume |
+| --- | --- | --- | --- |
+| S at 0 | 5.80 × 4.40 × 3.73 | 5.90 × 3.63 × 3.71 | -17 % |
+| S at 90 / -90 | – | 5.90 × 4.09 × 3.30 / 3.40 | |
+| M at 0 | 6.80 × 6.01 × 4.20 | 6.90 × 4.73 × 4.16 | -21 % |
+| M at 90 / -90 | 6.60 × 6.19 × 4.40 | 6.90 × 4.70 × 3.50 / 3.80 | -37 % / -31 % |
+| L at 0 | 8.80 × 8.16 × 4.20 | 8.90 × 6.88 × 4.16 | -16 % |
+| L at 90 / -90 | 8.80 × 7.69 × 4.40 | 8.90 × 6.39 × 3.80 / 4.20 | -27 % / -20 % |
+| New only, 45 / -45 | | S 5.90 × 4.51 × 4.07 / 4.25, M 6.90 × 5.4 × 4.56 / 4.85, L 8.90 × 6.5–6.9 × 4.70 / 5.00 | |
+
+The new one is 0.1 wider, 0.8–1.5 lower, and as deep or less. Pins: old 3.5 / 4.0 / 4.0 long (S / M / L), new 3.0 / 3.2 / 3.3.

@@ -19,7 +19,7 @@ PARAMS = {f.name for f in fields(sf.SnapParams)}
 
 
 def clear():
-    for cached in (sf._room, sf._negative, sf._block):
+    for cached in (sf._room, sf._negative, sf._block, sf._first_touch):
         cached.cache_clear()
 
 
@@ -96,6 +96,7 @@ def test_pin_does_not_depend_on_the_arms():
         (lambda: SnapPin("M", neck_d=4), "bites only"),
         (lambda: SnapSocket("M", 100), "between -90"),
         (lambda: SnapSocket("M", 90, gap_front=1.2), "doesn't fit behind the front wall"),
+        (lambda: SnapSocket("M", 90, to_neck=1.0), "first touches the tooth only 0.26"),  # plate 6's block 22 at 90
         (lambda: SnapSocket("M", 0, arm_h=3.4), "too high"),
         (lambda: SnapPin("M", tip_l=0.5), "tip_l"),
         (lambda: SnapPin("M", gap_side=0.5), "so far the arm bends"),
@@ -212,8 +213,10 @@ def test_joint_and_builder_mode():
 def test_test_bodies(version, size, beta, overrides):
     if overrides.get("old") and not bodies.OLD.exists():
         pytest.skip("the old STEP files are not in git")
-    if not overrides.get("old"):
-        assert check(replace(SIZES[size], **{k: v for k, v in overrides.items() if k in PARAMS}), beta) == []
+    values = {k: v for k, v in overrides.items() if k in PARAMS}
+    if not overrides.get("old") and (values or beta is not None):  # a block of a table row: test_sizes checks those
+        for one in bodies.BLOCK_BETAS if beta is None else (beta,):  # None: a block with all five
+            assert check(replace(SIZES[size], **values), one) == []
     for body in bodies.test_pair(size, beta, version, **overrides):
         assert len(body.solids()) == 1 and body.is_valid
         # a pin printed tilted: the head's lower rim and the insides of the letters start in mid-air, small

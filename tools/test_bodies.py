@@ -1,25 +1,29 @@
 """Test bodies for snapfit.py: a pin on a plate and a socket block, with wings to pull on and a marking.
 
-    SnapTestSocket("M", beta=45, version="A")    the block, marked "M45A": size, beta, version
-    SnapTestPin("M", beta=45, version="A")       its pin, with the same marking
-    SnapTestPin("M", 0, "A", tilt=90)            a pin printed lying (45: tilted). The plate stands on its edge
-    test_pair("M", 45, "A", arm_l=3)             both, turned the way they're printed, side by side
+    SnapTestSocket("M", beta=45, version="22")   the block, marked "22 45": version, beta
+    SnapTestPin("M", beta=45, version="22")      its pin, with the same marking. beta None: only "22"
+    SnapTestPin("M", 0, "22", tilt=90)           a pin printed lying (45: tilted). The plate stands on its edge
+    SnapTestBlock("M", version="22")             one block with five sockets: 90, 45, 0, -45 and -90. Marked "22"
+    test_pair("M", 45, "22", arm_l=3)            socket and pin, turned the way they're printed, side by side
+    test_pair("M", None, "22")                   the block and three pins, marked "22"
 
 Besides values, some special bodies:
     window=True     a socket with a shaft over each arm: you can watch them. From above, or from below when the
                     opening faces up. No pin: use the one of the same socket without windows
     double=True     two sockets and two loose double pins (one is a spare). tilt=90: lying, 0: standing
     tilt=45         the pin printed tilted, 90 = lying on a flat side (pins only: the socket is the normal one)
+    pin=False       the socket alone: use a pin of the same version
     old=True        the old Fusion socket or pin (needs reference/, not in git). beta 0 = "horizontal", 90 = "vertical"
 
-THE TEST PLATE: the TESTS list. One row = one printed pair. Give every set of values its own version, a
-letter that no earlier plate had, and write it down in docs/test_prints.md: it's the only thing that tells two
-printed blocks apart. Windows, and pins printed another way, keep the letter: the joint is the same.
-Short versions (a letter) make a big marking that prints well.
+THE TEST PLATE: the TESTS list. One row = one printed pair, or a block (beta None). Give every set of values its
+own version, a number of two digits that no earlier plate had, and write it down in docs/test_prints.md: it's the
+only thing that tells two printed blocks apart. Windows, and pins printed another way, keep the number: the joint
+is the same. The number stands for the size too, so the marking has none: it starts with a digit and never looks
+like a finished socket's name (size, beta, variant letter: "M90", "M-45F"). Plates 1 to 5 had letters: "M45A".
 The sockets with windows get their own file: print them in a bright color.
 
 Print as it lies, without supports, in 0.2 mm layers: the gaps and bridges are made for that.
-The pin is the same at every beta, but keep the pairs together: you'll see the wear of each.
+The pin is the same at every beta. A pair's pin carries the socket's marking, a block's pins only the number.
 A double pin printed standing stands on its tip: give it a brim.
 
 Cells: Setup → The bodies → The test plate → Preview → Export.
@@ -78,9 +82,13 @@ def _windows(p: SnapParams, beta: float) -> list[Part]:
     return [shaft, mirror(shaft, Plane.YZ)]
 
 
-def _name(variant: str | SnapParams, beta: float, version: str) -> str:
-    """"M45A", "M-90A". A version that starts with a digit gets a space: "M45 2"."""
-    return f"{variant if isinstance(variant, str) else 'X'}{beta:.0f}{' ' if version[:1].isdigit() else ''}{version}"
+def _name(variant: str | SnapParams, beta: float | None, version: str) -> str:
+    """A number (from plate 6 on): "22 90", "22-45", only "22" without beta. A letter (plates 1 to 5): "M45A"."""
+    if beta is None:
+        return version
+    if version[:1].isdigit():
+        return f"{version}{'' if beta < 0 else ' '}{beta:.0f}"
+    return f"{variant if isinstance(variant, str) else 'X'}{beta:.0f}{version}"
 
 
 class SnapTestSocket(BasePartObject):
@@ -94,7 +102,7 @@ class SnapTestSocket(BasePartObject):
         self,
         variant: str | SnapParams = "M",
         beta: float = 0.0,
-        version: str = "A",
+        version: str = "22",
         *,
         old: bool = False,
         window: bool = False,
@@ -173,8 +181,8 @@ class SnapTestPin(BasePartObject):
     def __init__(
         self,
         variant: str | SnapParams = "M",
-        beta: float = 0.0,  # only for the marking: which socket it belongs to
-        version: str = "A",
+        beta: float | None = 0.0,  # only for the marking: which socket it belongs to. None: the version alone
+        version: str = "22",
         *,
         old: bool = False,
         tilt: float = 0.0,
@@ -211,6 +219,88 @@ class SnapTestPin(BasePartObject):
         RigidJoint("mate", self, Location())
 
 
+BLOCK_BETAS = (90, 45, 0, -45, -90)  # the faces of a SnapTestBlock, from the top down
+BLOCK_PINS = 3  # pins beside a block: they are all the same
+
+
+class SnapTestBlock(BasePartObject):
+    """Five sockets of one version in one block, printed as it lies: 90 on top, 45 on the upper chamfer, 0 in
+    front, -45 on the lower chamfer, -90 underneath. The marking (the version) on the back.
+
+    In the printing frame: z up, standing on z = 0, the front faces -Y, the arms bend along X. Each socket sits
+    in the middle of its face, moved a bit along it so that its arms start on a whole layer. The block grows
+    until the sockets are WALL apart. .mates: beta -> where that socket's joint is.
+    """
+
+    def __init__(
+        self,
+        variant: str | SnapParams = "M",
+        version: str = "22",
+        *,
+        rotation: RotationLike = (0, 0, 0),
+        align: Align | tuple[Align, Align, Align] | None = None,
+        mode: Mode = Mode.ADD,
+        **overrides: float,
+    ):
+        cut = {beta: SnapSocketNegative(variant, beta, mode=Mode.ADD, **overrides) for beta in BLOCK_BETAS}
+        p, layer = cut[0].p, snapfit.LAYER
+        under = {beta: (print_location(beta) * snapfit._room(p, beta).plane.location).position.Z - snapfit._room(p, beta).h for beta in BLOCK_BETAS}
+        if abs(under[-90] / layer - round(under[-90] / layer)) > 1e-6:
+            raise ValueError(f"test block: at -90 the arms start {under[-90]:.2f} above the bed, not on a whole layer")
+        box = {beta: negative.bounding_box() for beta, negative in cut.items()}
+        need = {beta: bb.size.Y + 2 * WALL + 0.6 for beta, bb in box.items()}  # along the face. 0.6: room to move it
+        width = 2 * max(max(abs(bb.min.X), abs(bb.max.X)) for bb in box.values()) + 2 * WALL
+        c, front = max(need[45], need[-45]) / 2**0.5, need[0]  # the chamfers' legs, the front's height
+        depth, s = c + max(need[90], need[-90]), 0.5**0.5
+        for _ in range(20):
+            high = ceil((2 * c + front + under[90]) / layer - 1e-6) * layer - under[90]  # the top socket's arms on a layer
+            faces = {  # beta: (start, direction along the face, length), as (y, z). The direction is the joint's Y
+                90: ((c, high), (1, 0), depth - c),
+                45: ((0, high - c), (s, s), c * 2**0.5),
+                0: ((0, c), (0, 1), high - 2 * c),
+                -45: ((c, 0), (-s, s), c * 2**0.5),
+                -90: ((depth, 0), (-1, 0), depth - c),
+            }
+            self.mates, placed = {}, []
+            for beta, ((y, z), (dy, dz), length) in faces.items():
+                bb = box[beta]
+                at = (length - bb.size.Y) / 2 - bb.min.Y  # centered on the face
+                if dz > 1e-9:  # then down along the face until the arms start on a layer
+                    arms = z + dz * at + under[beta]
+                    at -= (arms - layer * int(arms / layer + 1e-6)) / dz
+                self.mates[beta] = Pos(0, y + dy * at, z + dz * at) * print_location(beta)
+                placed.append(self.mates[beta] * cut[beta])
+            if self._fits(placed, depth, high, c):
+                break
+            c, front, depth = c + 0.5, front + 0.5, depth + 0.5
+        else:
+            raise ValueError("test block: the sockets don't fit, even in a big block")
+        outline = make_face(Polyline((c, 0), (depth, 0), (depth, high), (c, high), (0, high - c), (0, c), close=True))
+        body = extrude(Plane.YZ * outline, amount=width / 2, both=True)  # seen from the side (y, z), along x
+        text = _marking(version, width - 2.4, high - 2.4)
+        body -= extrude(Plane((0, depth, high / 2), x_dir=(-1, 0, 0), z_dir=(0, 1, 0)) * text, amount=-ENGRAVE)
+        body -= placed
+
+        super().__init__(part=body, rotation=rotation, align=align, mode=mode)
+        self.p = p
+        self.label, self.color = f"block {version}", Color("steelblue")
+
+    @staticmethod
+    def _fits(placed: list[Part], depth: float, high: float, c: float) -> bool:
+        """Every socket WALL inside the block's other faces, and WALL away from the other sockets."""
+        s = 0.5**0.5  # outward normal (y, z) and distance of each face: top, 45, front, -45, bottom (as BLOCK_BETAS), back
+        planes = [((0, 1), high), ((-s, s), (high - c) * s), ((-1, 0), 0.0), ((-s, -s), -c * s), ((0, -1), 0.0), ((1, 0), depth)]
+        for i, negative in enumerate(placed):
+            points = negative.tessellate(0.05)[0]
+            for j, ((ny, nz), d) in enumerate(planes):
+                # its own face: it may reach it. The next face (135° away): WALL along the face is 0.7 WALL from
+                # the other face, at the rim only
+                allowed = 0.0 if j == i else 0.8 if abs(j - i) == 1 and j < 5 else WALL
+                if max(v.Y * ny + v.Z * nz for v in points) > d - allowed + 1e-6:
+                    return False
+        return all(a.distance_to(b) >= WALL for i, a in enumerate(placed) for b in placed[i + 1 :])
+
+
 def _standing_length(beta: float, y: tuple, z: tuple) -> float:
     """The smallest y max (printing direction) with the center of mass 2 mm inside the bottom."""
     lean = Rot(Z=-90 - beta) * Pos(0, -50) * Rectangle(400, 100)  # what the mating face cuts off, side view (y, z)
@@ -230,16 +320,25 @@ def _on_bed(body: Part, turn: Location, x: float = 0, y: float = 0) -> Part:
     return Pos(x - center.X, y - center.Y, -low) * body
 
 
-def test_pair(variant: str | SnapParams, beta: float, version: str, x: float = 0, y: float = 0, **overrides: float) -> list[Part]:
-    """Socket and pin as they are printed: the pin in front of the socket, standing upright."""
-    overrides, tilt, double = dict(overrides), overrides.get("tilt", 0), overrides.get("double", False)
-    overrides.pop("tilt", None), overrides.pop("double", None)
+def test_pair(variant: str | SnapParams, beta: float | None, version: str, x: float = 0, y: float = 0, **overrides: float) -> list[Part]:
+    """Socket and pin as they are printed: the pin in front of the socket, standing upright.
+    beta None: a SnapTestBlock, with BLOCK_PINS pins beside it."""
+    if beta is None:
+        block = _on_bed(SnapTestBlock(variant, version, **overrides), Location(), x, y)
+        right, pins = block.bounding_box().max.X + 3, []
+        for i in range(BLOCK_PINS):
+            pin = _on_bed(SnapTestPin(variant, None, version, **overrides), Location(), 0, 0)
+            size = pin.bounding_box().size
+            pins.append(Pos(right + (i % 2) * (size.X + 2) + size.X / 2, y + (0.5 - i // 2) * (size.Y + 2)) * pin)
+        return [block, *pins]
+    overrides = dict(overrides)
+    tilt, double, with_pin = overrides.pop("tilt", 0), overrides.pop("double", False), overrides.pop("pin", True)
     if double:
         socket, pin = SnapTestSocket(variant, beta, version, **overrides), SnapDoublePin(variant, flat=tilt > 89.99, **overrides)
         sockets = [_on_bed(socket, print_location(beta), x, y + dy) for dy in (10, -2)]
         return sockets + [_on_bed(pin, Rot(X=tilt), x + dx, y - 11) for dx in (-5, 5)]
     socket = _on_bed(SnapTestSocket(variant, beta, version, **overrides), print_location(beta), x, y + 10)
-    if overrides.get("window"):
+    if overrides.get("window") or not with_pin:
         return [socket]
     pin = _on_bed(SnapTestPin(variant, beta, version, tilt=tilt, **overrides), Rot(X=tilt), x, y - 5)
     gap = socket.bounding_box().min.Y - pin.bounding_box().max.Y
@@ -247,38 +346,42 @@ def test_pair(variant: str | SnapParams, beta: float, version: str, x: float = 0
 
 
 # %% The test plate: one row = one printed pair (version, size, beta, values that differ from the table)
-LOW_TOOTH = dict(to_neck=1.2)  # at 90 the tooth sits 0.2 lower on the arm. Its own pin, 0.2 longer
-STRONG_0, STRONG_90 = dict(arm_t=1.2), dict(arm_h90=2.6, arm_l90=3.2)  # the strong step, the same pin: thicker arms at 0,
-#   taller and longer ones at ±90
+STRONG_90 = dict(arm_h90=2.6, arm_l90=3.2)  # the strong step (Z) at ±90, the same pin. At 0: arm_t=1.2
 WINDOW = dict(window=True)  # no pins: use the pins of the same version
-TESTS: list[tuple[str, str, float, dict]] = [
-    *[("P", "M", beta, {}) for beta in (0, 45, -45, 90, -90)],
-    ("P", "M", 0, dict(tilt=90)),  # the same socket, the pin printed lying
-    ("X", "M", 90, LOW_TOOTH),
-    ("Z", "M", 0, STRONG_0),
-    *[("Z", "M", beta, STRONG_90) for beta in (90, -90)],
-    *[("P", size, beta, {}) for size in "SL" for beta in (0, 45, -45, 90, -90)],  # the table's S and L
-    ("P", "M", 90, WINDOW),
-    ("X", "M", 90, WINDOW | LOW_TOOTH),
+ALONE = dict(pin=False)  # the socket alone: use a pin of the block of the same version
+TESTS: list[tuple[str, str, float | None, dict]] = [  # beta None: a block with all five
+    ("28", "M", None, {}),  # the table's M: the neck 0.2 deeper (X's pin)
+    ("29", "S", None, {}),  # the table's S: the neck 0.2 deeper, the arms at 0 shorter
+    *[("28", "M", 90, ALONE)] * 2,  # 90 also alone: more of them, and not on top of a block
+    *[("29", "S", 90, ALONE)] * 2,
+    ("28", "M", 90, WINDOW),
+    ("29", "S", 90, WINDOW),
 ]
 
-def test_plate(tests: list[tuple[str, str, float, dict]] = TESTS, columns: int = 5) -> Compound:
-    """All pairs on the build plate, ready for the slicer."""
-    bodies, rows = [], 34 if any(not test[3].get("window") for test in tests) else 22
-    for i, (version, size, beta, overrides) in enumerate(tests):
+def test_plate(tests: list[tuple[str, str, float | None, dict]] = TESTS, width: float = 150) -> Compound:
+    """All pairs and blocks on the build plate, ready for the slicer: in rows, each as wide as fits."""
+    bodies, x, y, row = [], 0.0, 0.0, 0.0
+    for version, size, beta, overrides in tests:
         if overrides.get("old") and not OLD.exists():
             print(f"{size}{beta}{version} left out: the old STEP files are missing (reference/)")
             continue
-        bodies += test_pair(size, beta, version, x=(i % columns) * 24, y=-(i // columns) * rows, **overrides)
+        group = test_pair(size, beta, version, **overrides)
+        bb = Compound(children=group).bounding_box()
+        if x and x + bb.size.X > width:
+            x, y, row = 0.0, y - row - 4, 0.0
+        bodies += [Pos(x - bb.min.X, y - bb.max.Y) * body for body in group]
+        x, row = x + bb.size.X + 4, max(row, bb.size.Y)
     return Compound(label="snapfit test plate", children=bodies)
 
 
-def plates(tests: list[tuple[str, str, float, dict]] = TESTS) -> dict[str, Compound]:
+def plates(tests: list[tuple[str, str, float | None, dict]] = TESTS) -> dict[str, Compound]:
     """One plate with the pairs, one with the sockets that have windows. The names say which versions are on it."""
     found = {}
     for window in (False, True):
         if rows := [test for test in tests if bool(test[3].get("window")) == window]:
-            found["test_plate_" + "".join(dict.fromkeys(test[0] for test in rows)) + ("_windows" if window else "")] = test_plate(rows)
+            versions = list(dict.fromkeys(test[0] for test in rows))
+            name = f"{versions[0]}-{versions[-1]}" if versions[0][:1].isdigit() and len(versions) > 1 else "".join(versions)
+            found["test_plate_" + name + ("_windows" if window else "")] = test_plate(rows)
     return found
 
 
@@ -298,7 +401,7 @@ if __name__ == "__main__":
     if EXPORT:
         for name, plate in both.items():
             export(plate, OUT / name, formats=("step", "3mf"), tolerance=0.005)
-        # one pair: export(Compound(children=test_pair("M", 45, "H", arm_l=3)), OUT / "snapfit_M45H")
+        # one pair: export(Compound(children=test_pair("M", 45, "28", arm_l=3)), OUT / "snapfit_28_45")
     else:
         print("export skipped: EXPORT = False")
 

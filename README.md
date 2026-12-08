@@ -17,7 +17,7 @@ case -= place * SnapSocketNegative("M", beta=beta)
 lid += place * SnapPin("M")
 ```
 
-**Status:** S, M and L work at 0, -45 and -90 (test plate 5, PETG). **The table doesn't work at 90 yet** (except L), and M and L at 45 got worse with plate 5's bridge. The cause at 90 is known (the pin first touches the tooth on the arm's last layer); the fix is planned for the next test plate. See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
+**Status:** S, M and L work at 0, ±45 and -90 (test plate 6, PETG), L also at 90. **At 90 M and S failed:** the pin first touches the tooth too close to the arm's upper edge. The table now has their pin's neck 0.2 deeper; test plate 7 checks it, not printed yet. See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
 
 ## How it works
 
@@ -26,7 +26,7 @@ lid += place * SnapPin("M")
 - **Each arm is built on a bridge,** two lines wide, from its root to the wall. The bridges should break the first time you put the pin in.
 - **The side wall stops the arm** just behind its furthest position, so it can't be bent too far.
 - **The ceiling over the arms starts with straight bridges.** Curved lines in the air sag, and then the arms stick to the ceiling. There are 3–5 layers of air as well.
-- **The pin is the same for every `beta`.** It holds best printed standing. Tilted it holds a bit less, lying clearly less.
+- **The pin is the same for every `beta`.** Printed standing, or lying with a flat side cut on it, it held about the same (plate 5).
 
 ## What you get
 
@@ -61,6 +61,6 @@ pytest -m slow      every angle and 60 random parameter sets, about 8 minutes
 
 | | |
 | --- | --- |
-| `tools/test_bodies.py` | pairs to print and pull apart, with a marking (size, beta, version). Also with windows, to watch the arms |
+| `tools/test_bodies.py` | pairs and blocks (all five angles in one) to print and pull apart, with a marking (version number, beta). Also with windows, to watch the arms |
 | `tools/compare_old.py` | the new sockets next to the old Fusion 360 ones (needs `reference/`, not in git) |
 | `tests/checks.py` | geometry, overhangs, layers, and a rough estimate of the force |

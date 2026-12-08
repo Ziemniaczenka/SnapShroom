@@ -36,9 +36,10 @@ Cells: Setup → The table → Profiles → The socket's shape → The component
 # %% Setup
 from dataclasses import dataclass, fields, replace
 from functools import lru_cache
-from math import acos, asin, atan, atan2, ceil, cos, degrees, hypot, radians, sin, sqrt, tan
+from math import acos, asin, atan, atan2, ceil, cos, degrees, hypot, inf, radians, sin, sqrt, tan
 from types import SimpleNamespace
 
+import numpy as np
 from build123d import *
 
 
@@ -88,8 +89,9 @@ class SnapParams:
     overhang: float = 30.0  # gamma: flattest slope that prints without support, from horizontal
     gap_top: float = 0.8  # air above the arm: the ceiling sags
     gap_bottom: float = 0.6  # air below the arm
-    gap_front: float = 0.6  # air to the front wall at ±90: above the arm at 90, below it at -90. At 90 the front
-    #   wall's first layer is a bridge over the arm: with 0.4 (2 layers) it sagged onto it (plate 4)
+    gap_front: float = 0.4  # air between the arm and the front wall with the opening up (beta > 0): the wall is above
+    #   the arm. More air puts the arm deeper, so its upper edge comes closer to the tooth: see first_touch
+    gap_front_down: float = 0.6  # the same with the opening down (beta < 0): the wall is below the arm
     gap_xy: float = 0.4  # between the arm's free end and the wall, when printed side by side
     bridge_t: float = 0.2  # one layer. The arm's lowest layer is a bridge from the root to the wall, the rest is
     #   built on it. It should break off the wall at the first use: until then, the arm can't bend freely.
@@ -103,6 +105,9 @@ class SnapParams:
     #   top of it, across the arms. Everywhere else, or with 0: the ceiling is laid along the arms
     rib: float = 0.2  # only near ±90 (from ±60): a rib under the arm's free end, this far below it, so the pin can't
     #   push the arm down. 0.2 = one layer of air. 0 = no rib
+    first_touch: float = 0.45  # opening up (beta > 0): the pin's head must first touch the tooth at least this far below
+    #   the arm's upper edge. Close to the arm's last layers, the arm turns aside or its teeth get squashed (plates 5
+    #   and 6: up to 0.19 failed, 0.26 to 0.29 failed twice in six, 0.47 worked)
     wall: float = 0.8  # least material around the socket
 
     def __post_init__(self):  # checks every row AND every override
@@ -119,10 +124,11 @@ class SnapParams:
         need(min(self.arm_h, self.arm_h90) / 2 - self.bridge_t > 0.2, f"arm_h {self.arm_h} / {self.arm_h90} leaves no room for a tooth above the bridge")
         for name, gap in (("gap_top", self.gap_top), ("gap_bottom", self.gap_bottom)):
             need(self.arm_h / 2 + gap < 0.93 * self.opening_d / 2, f"arm_h {self.arm_h} with {name} {gap} is too high for opening_d {self.opening_d}")
-        need(self.gap_front > 0.3, f"gap_front {self.gap_front} is too small: the arms would fuse with the front wall")
+        for name in ("gap_front", "gap_front_down"):
+            need(getattr(self, name) > 0.3, f"{name} {getattr(self, name)} is too small: the arms would fuse with the front wall")
         need(self.gap_side >= max(self.bite, 0.4), f"gap_side {self.gap_side} must be at least {max(self.bite, 0.4):.2f}: so far the arm bends, and closer than 0.4 it fuses with the wall")
         need(self.bridge_w >= 0.3, f"bridge_w {self.bridge_w} must be at least 0.3")
-        need(self.rib == 0 or LAYER <= self.rib < min(self.gap_bottom, self.gap_front), f"rib {self.rib} must be 0 or from {LAYER} to less than the air under the arm")
+        need(self.rib == 0 or LAYER <= self.rib < min(self.gap_bottom, self.gap_front_down), f"rib {self.rib} must be 0 or from {LAYER} to less than the air under the arm")
         need(self.tooth_w / 2 + self.gap_xy < self.opening_d / 2, f"tooth_w {self.tooth_w} is too wide for opening_d {self.opening_d}")
         for name in ("arm_l", "arm_l90"):
             need(getattr(self, name) > self.tooth_w / 2 + self.root_fillet, f"{name} {getattr(self, name)} is shorter than the tooth")
@@ -221,9 +227,9 @@ class SnapParams:
         )  # fmt: skip
 
 
-SIZES: dict[str, SnapParams] = {  # the table's rows. Only M has been printed: see docs/test_prints.md
-    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=0.8, tip_l=1.5, front_t=0.4, arm_h=1.2, arm_h90=1.4, arm_l=2.4, arm_l90=2.4, tooth_w=1.6, preload=0.15, gap_top=0.6, gap_front=0.4),  # gap_front 0.6: the tooth fits at -90 only with a longer pin (deeper than the old socket)
-    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.0, tip_l=1.6, front_t=0.4, groove_r=0.55),
+SIZES: dict[str, SnapParams] = {  # the table's rows. What was printed, and how it went: docs/test_prints.md
+    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=1.1, tip_l=1.5, front_t=0.4, arm_h=1.2, arm_h90=1.5, arm_l=2.15, arm_l90=2.4, tooth_w=1.6, preload=0.15, gap_top=0.6),  # arm_l: not deeper than the old S at 0
+    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.2, tip_l=1.6, front_t=0.4, groove_r=0.55),
     "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.2, tip_l=1.7, front_t=0.4, groove_r=0.55, arm_h=2.4, arm_h90=2.4, tooth_w=2.4),
 }
 
@@ -324,7 +330,7 @@ def _room(p: SnapParams, beta: float) -> SimpleNamespace:
     h = p.arm_height(beta) / 2
 
     # the arm is as deep as the tooth, or deeper if it needs the air behind the front wall (near ±90)
-    air = p.gap_front
+    air = p.gap_front if beta > 0 else p.gap_front_down
     arm_z = max(p.tooth_z, p.front_t + (h + air) * steep)
     shift = (arm_z - p.tooth_z) * steep  # how far the tooth is off the arm's middle: up (beta > 0) or down
     nose, slope = p.groove_r - p.tooth_gap, p.bridge_t + (p.arm_x - p.nose_r) * tan(radians(p.overhang))
@@ -380,8 +386,9 @@ def _room(p: SnapParams, beta: float) -> SimpleNamespace:
     if above < 1.0:  # near 0 the hole is almost over at that height: close it in straight steps
         while edges[-1] - slope > 0.15:
             edges.append(edges[-1] - slope)
+    tooth_y = sqrt(r**2 - slot_in**2) - p.gap_xy  # the tooth's corners, when tilted, would touch the hole's wall beyond
     return SimpleNamespace(
-        plane=Plane((0, 0, arm_z), x_dir=(-1, 0, 0), z_dir=(0, cosb, -sinb)), arm_z=arm_z, h=h, front_gap=front_gap,
+        plane=Plane((0, 0, arm_z), x_dir=(-1, 0, 0), z_dir=(0, cosb, -sinb)), arm_z=arm_z, h=h, front_gap=front_gap, tooth_y=tooth_y,
         y0=y0, y1=y1, slot_in=slot_in, slot_x=slot_x, floor=floor, ceiling=ceiling, flat=flat, edge=edge, edges=edges, step=step,
         bridge_x=(p.arm_x + inside, p.arm_x + inside + bridge_w), beam=p.beam if abs(beta) <= 30 else 0.0, rib=p.rib if abs(beta) >= 60 else 0.0,
     )  # fmt: skip
@@ -489,8 +496,7 @@ def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
     x_in = x0 - (z_in - z_start) / tan(radians(p.overhang))
     section = Polygon((x1 - 0.1, h), (x_in, h), (x_in, z_in), (x0, z_start), (x1 - 0.1, z_start), align=None)
     tooth = _tooth_ring(p) & arms * extrude(Plane.XZ * section, amount=p.tooth_w / 2, both=True) & behind(p.front_t + m.front_gap)
-    y_max = sqrt((p.opening_d / 2) ** 2 - m.slot_in**2) - p.gap_xy  # when tilted, its corners would touch the hole's wall
-    tooth &= _box((-far, far), (-y_max, y_max), (-far, far))
+    tooth &= _box((-far, far), (-m.tooth_y, m.tooth_y), (-far, far))
     return SimpleNamespace(slot=_slot(p, beta), arm=arm, tooth=tooth, bridge=bridge, rib=rib)
 
 
@@ -504,6 +510,39 @@ def _arm_h_needed(p: SnapParams, beta: float) -> float:
     return needed if beta > 0 else 0.0
 
 
+@lru_cache(maxsize=256)
+def _first_touch(p: SnapParams, beta: float) -> float:
+    """Opening up (beta > 0): how far below the arm's upper edge the head first touches the tooth on its way in.
+
+    Samples the tooth's inner face (a piece of the ring, see _tooth_ring) where it is on the arm, with the same
+    limits as in _arm_parts, and finds the point the head's dome reaches first. inf at beta <= 0.
+    """
+    if beta <= 0:
+        return inf
+    m, q = _room(p, beta), p.profile()
+    sinb, cosb, slope = sin(radians(beta)), cos(radians(beta)), tan(radians(p.overhang))
+    r, a = p.groove_r - p.tooth_gap, q.alpha
+    cx, dz = p.head_r + r, r * sin(a)
+    z = np.linspace(p.tooth_z - dz - p.bite / tan(a) - 0.1, p.tooth_z + dz, 500)[:, None]  # along the pin
+    rel = z - p.tooth_z
+    ring = np.where(rel < -dz, cx - r * cos(a) - (rel + dz) * tan(a), cx - np.sqrt(np.clip(r * r - rel * rel, 0, None)))
+    turn = np.linspace(-1.0, 1.0, 201)[None, :]  # around the ring's axis, which is p.bite off the pin's axis
+    x, y = p.bite - ring * np.cos(turn), ring * np.sin(turn)
+    along, up = y * sinb + (z - m.arm_z) * cosb, y * cosb - (z - m.arm_z) * sinb  # in the arm's plane
+    out = -x  # the plane's x points away from the axis, on this side
+    z_start = p.bridge_t - m.h
+    x_in = p.arm_x - (min(z_start + p.arm_x * slope, m.h - 0.01) - z_start) / slope
+    rho = np.hypot(x, y)
+    on = (out >= x_in) & (out <= p.arm_x + p.arm_t - 0.1) & (up <= m.h) & (up >= z_start + np.clip(p.arm_x - out, 0, None) * slope)
+    on &= (np.abs(along) <= p.tooth_w / 2) & (z >= p.front_t + m.front_gap) & (np.abs(y) <= m.tooth_y) & (rho < p.head_r)
+    if not on.any():
+        return inf
+    flat, wide, high = p.tip_flat_r, p.head_r - p.tip_flat_r, q.z_tip - q.z_dome  # the dome: a quarter ellipse
+    reach = np.where(rho <= flat, q.z_tip, q.z_dome + high * np.sqrt(np.clip(1 - ((rho - flat) / wide) ** 2, 0, None)))
+    first = np.unravel_index(np.argmin(np.where(on, z - reach, inf)), on.shape)
+    return float(m.h - up[first])
+
+
 @lru_cache(maxsize=64)  # asking for the same socket again costs nothing
 def _negative(p: SnapParams, beta: float) -> Part:
     """What to cut away: the pin's hole + 2 slots - (2 arms with their teeth, bridges and ribs)."""
@@ -511,6 +550,9 @@ def _negative(p: SnapParams, beta: float) -> Part:
         raise ValueError(f"snap fit: beta {beta} must be between -90 (opening down) and 90 (opening up)")
     if (needed := _arm_h_needed(p, beta)) > p.arm_height(beta) + 1e-6:
         raise ValueError(f"snap fit: the arm's height {p.arm_height(beta):.2f} (arm_h, arm_h90) must be at least {needed:.2f} at beta {beta:g}: the slope under the tooth cuts off the face that holds the pin")
+    if (touch := _first_touch(p, beta)) < p.first_touch - 1e-6:
+        neck = p.to_neck + (p.first_touch - touch) / sin(radians(beta))
+        raise ValueError(f"snap fit: at beta {beta:g} the pin first touches the tooth only {touch:.2f} below the arm's upper edge, {p.first_touch} needed (first_touch): make to_neck at least {neck:.2f}, or gap_front {p.gap_front} smaller")
     side = _arm_parts(p, beta)
     cut = side.slot - [part for part in (side.arm, side.bridge, side.rib) if part]
     hole, m = _pocket(p, beta), _room(p, beta)

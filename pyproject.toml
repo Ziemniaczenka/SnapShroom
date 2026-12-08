@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Parametric snap fit for 3D printing with build123d: a round pin and a socket for any printing direction"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["build123d>=0.13,<0.14"]
+dependencies = ["build123d>=0.13,<0.14", "numpy"]
 
 [project.optional-dependencies]
 test = ["pytest", "numpy"]
