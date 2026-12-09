@@ -10,7 +10,7 @@
 Besides values, some special bodies:
     window=True     a socket with a shaft over each arm: you can watch them. From above, or from below when the
                     opening faces up. No pin: use the one of the same socket without windows
-    double=True     two sockets and two loose double pins (one is a spare). tilt=90: lying, 0: standing
+    double=True     two sockets and two loose double pins. tilt=90: both lying, 0: both standing, (90, 0): one each
     tilt=45         the pin printed tilted, 90 = lying on a flat side (pins only: the socket is the normal one)
     pin=False       the socket alone: use a pin of the same version
     old=True        the old Fusion socket or pin (needs reference/, not in git). beta 0 = "horizontal", 90 = "vertical"
@@ -76,7 +76,7 @@ def _windows(p: SnapParams, beta: float) -> list[Part]:
     m = snapfit._room(p, beta)
     x = m.edge + 0.5 if m.edge < p.nose_r else m.slot_in  # near 0 the hole is closed by then: leave its ceiling something to lie on
     z = (-99, 0.1 - m.floor) if beta > 0 else (m.ceiling - 0.1, 99)
-    shaft = m.plane * snapfit._box((x, m.slot_x), (m.y0, m.y1), z) & Pos(0, 0, p.front_t) * Box(99, 99, 99, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    shaft = m.plane * snapfit._box((x, m.slot_x), (m.y0, m.y1), z) & Pos(0, 0, p.shaft_l + p.front_t) * Box(99, 99, 99, align=(Align.CENTER, Align.CENTER, Align.MIN))
     if m.rib and beta > 0:  # the rib stands on the bed
         shaft -= m.plane * snapfit._box((-99, 99), (-p.tooth_w / 2, 0.5 - p.tooth_w / 2), (-99, 99))
     return [shaft, mirror(shaft, Plane.YZ)]
@@ -202,7 +202,7 @@ class SnapTestPin(BasePartObject):
         plate = low
         if tilt:  # where the bed is, seen from the turned pin: under its flat side, or a bit under its base
             t = radians(tilt)
-            bed = 0.05 - p.neck_d / 2 if tilt > 89.99 else -p.profile().base_r * sin(t) - 0.4
+            bed = snapfit.lying_bed(p) if tilt > 89.99 else -p.profile().base_r * sin(t) - 0.4
             low = (bed + WING_T * cos(t)) / sin(t)  # there the outer side reaches the bed
             high = max(high, low + height)
             plate = bed / sin(t) - 0.5  # beyond where the inner side reaches the bed: cut off below
@@ -320,6 +320,16 @@ def _on_bed(body: Part, turn: Location, x: float = 0, y: float = 0) -> Part:
     return Pos(x - center.X, y - center.Y, -low) * body
 
 
+def _in_a_row(bodies: list[Part], gap: float = 3.0) -> list[Part]:
+    """Side by side along x, 3 mm apart, starting at x = 0, their fronts (min y) on y = 0."""
+    placed, x = [], 0.0
+    for body in bodies:
+        bb = body.bounding_box()
+        placed.append(Pos(x - bb.min.X, -bb.min.Y) * body)
+        x += bb.size.X + gap
+    return placed
+
+
 def test_pair(variant: str | SnapParams, beta: float | None, version: str, x: float = 0, y: float = 0, **overrides: float) -> list[Part]:
     """Socket and pin as they are printed: the pin in front of the socket, standing upright.
     beta None: a SnapTestBlock, with BLOCK_PINS pins beside it."""
@@ -333,10 +343,13 @@ def test_pair(variant: str | SnapParams, beta: float | None, version: str, x: fl
         return [block, *pins]
     overrides = dict(overrides)
     tilt, double, with_pin = overrides.pop("tilt", 0), overrides.pop("double", False), overrides.pop("pin", True)
-    if double:
-        socket, pin = SnapTestSocket(variant, beta, version, **overrides), SnapDoublePin(variant, flat=tilt > 89.99, **overrides)
-        sockets = [_on_bed(socket, print_location(beta), x, y + dy) for dy in (10, -2)]
-        return sockets + [_on_bed(pin, Rot(X=tilt), x + dx, y - 11) for dx in (-5, 5)]
+    if double:  # tilt: one for both pins, or one each: (90, 0) = one lying, one standing
+        socket = _on_bed(SnapTestSocket(variant, beta, version, **overrides), print_location(beta))
+        tilts = tilt if isinstance(tilt, tuple) else (tilt, tilt)
+        pins = _in_a_row([_on_bed(SnapDoublePin(variant, flat=t > 89.99, **overrides), Rot(X=t)) for t in tilts])
+        sockets = _in_a_row([socket, socket])
+        below = max(pin.bounding_box().max.Y for pin in pins) + 3
+        return [Pos(x, y) * body for body in sockets + [Pos(0, -below) * pin for pin in pins]]
     socket = _on_bed(SnapTestSocket(variant, beta, version, **overrides), print_location(beta), x, y + 10)
     if overrides.get("window") or not with_pin:
         return [socket]
@@ -346,16 +359,23 @@ def test_pair(variant: str | SnapParams, beta: float | None, version: str, x: fl
 
 
 # %% The test plate: one row = one printed pair (version, size, beta, values that differ from the table)
-STRONG_90 = dict(arm_h90=2.6, arm_l90=3.2)  # the strong step (Z) at ±90, the same pin. At 0: arm_t=1.2
+STRONG_0 = dict(arm_t=1.2)  # the strong step at 0 (Z, plate 5), the same pin. At ±90 still open
 WINDOW = dict(window=True)  # no pins: use the pins of the same version
-ALONE = dict(pin=False)  # the socket alone: use a pin of the block of the same version
+ALONE = dict(pin=False)  # the socket alone: use a pin of the same version
+PLATE_7_M = dict(to_neck=1.2, tip_l=1.6, arm_l90=2.5, rib=0.2)  # 28: the table's M before plate 8
+DOWEL = dict(shaft_l=6.0, double=True, tilt=(90, 0))  # a double dowel: two sockets, one pin lying, one standing
 TESTS: list[tuple[str, str, float | None, dict]] = [  # beta None: a block with all five
-    ("28", "M", None, {}),  # the table's M: the neck 0.2 deeper (X's pin)
-    ("29", "S", None, {}),  # the table's S: the neck 0.2 deeper, the arms at 0 shorter
-    *[("28", "M", 90, ALONE)] * 2,  # 90 also alone: more of them, and not on top of a block
-    *[("29", "S", 90, ALONE)] * 2,
-    ("28", "M", 90, WINDOW),
-    ("29", "S", 90, WINDOW),
+    ("34", "M", None, {}),  # the table: a pointier tip, longer arms at ±90, the neck 0.1 shallower, the rib lower
+    ("35", "S", None, {}),
+    ("36", "L", None, {}),
+    *[("34", "M", 90, ALONE)] * 4,  # 90 alone, several times: does it work every time now?
+    *[("35", "S", 90, ALONE)] * 2,
+    *[("36", "L", 90, ALONE)] * 2,
+    ("37", "M", 90, PLATE_7_M),  # 28 again, on the same plate: the reference
+    ("37", "M", 90, PLATE_7_M | ALONE),
+    ("38", "L", 0, DOWEL | STRONG_0),
+    ("34", "M", 90, WINDOW),
+    ("34", "M", 45, WINDOW),
 ]
 
 def test_plate(tests: list[tuple[str, str, float | None, dict]] = TESTS, width: float = 150) -> Compound:

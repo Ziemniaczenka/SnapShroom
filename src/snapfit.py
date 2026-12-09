@@ -6,6 +6,8 @@
     snapfit("M", beta=45)               all three at once
     SnapPin("M", neck_d=3.2)            a row of the table + overrides
     SnapDoublePin("M")                  a loose pin for two sockets, printed lying on its flat side
+    SnapPin("L", shaft_l=6)             a dowel: a round shaft before the snap carries bending. The socket
+                                        needs the same shaft_l: SnapSocketNegative("L", 0, shaft_l=6)
 
 THE FRAME, shared by all bodies (so a pin and its socket go to the same place):
     origin  pin axis, on the face where the two parts touch
@@ -34,6 +36,7 @@ Cells: Setup → The table → Profiles → The socket's shape → The component
 """
 
 # %% Setup
+import warnings
 from dataclasses import dataclass, fields, replace
 from functools import lru_cache
 from math import acos, asin, atan, atan2, ceil, cos, degrees, hypot, inf, radians, sin, sqrt, tan
@@ -44,6 +47,8 @@ from build123d import *
 
 
 LAYER = 0.2  # the printing layers the socket is made for. Thinner ones work too
+SHAFT_CHAMFER = 0.5  # a dowel's root: a 45° chamfer, stronger than a corner. Its bore's mouth: 0.1 wider
+DOWEL_FLAT = 0.3  # a dowel printed lying (SnapDoublePin): its flat side, so deep. The bore still holds it all around
 
 # %% The table: columns (dataclass) and rows (SIZES)
 @dataclass(frozen=True)
@@ -64,7 +69,10 @@ class SnapParams:
     groove_r: float = 0.4  # radius at the neck
     release_angle: float = 60.0  # alpha: slope under the head, from the pin's axis. 90 = round groove only
     head_fillet: float = 0.15  # edge between that slope and the head
+    head_l: float = 0.1  # the head's straight part, at full radius, between the fillet and the tip's round edge
     fit: float = 0.05  # the head's radius is this much smaller than the opening's
+    shaft_l: float = 0.0  # a dowel: a round shaft this long between the mating face and the snap, as thick as the
+    #   pin's base. It carries bending, the snap only holds along the pin. The socket gets as much deeper. 0 = no shaft
 
     # --- ARMS. They decide the socket's depth at beta = 0, and how long the joint stays tight:
     #     force ~ bend · arm_h · arm_t³ / arm_l³     strain ~ bend · arm_t / arm_l²
@@ -84,6 +92,7 @@ class SnapParams:
     mouth_gap: float = 0.10  # around the pin's cone, in the front wall
     tip_gap: float = 0.3  # behind the pin's tip
     gap_side: float = 0.6  # from the arm to the side wall. The wall stops the arm before it stays bent
+    shaft_gap: float = 0.1  # around a dowel's shaft, in its bore. Where the bore gets a roof, up to 15 % more upwards
 
     # --- PRINTING (heights: whole layers of 0.2). Too little air and the arms fuse with the case
     overhang: float = 30.0  # gamma: flattest slope that prints without support, from horizontal
@@ -103,11 +112,12 @@ class SnapParams:
     #   wider by itself, so the arm's outer lines still have something to lie on
     beam: float = 0.5  # only near beta = 0 (up to ±30): first a beam this wide beside the hole, then the ceiling on
     #   top of it, across the arms. Everywhere else, or with 0: the ceiling is laid along the arms
-    rib: float = 0.2  # only near ±90 (from ±60): a rib under the arm's free end, this far below it, so the pin can't
-    #   push the arm down. 0.2 = one layer of air. 0 = no rib
-    first_touch: float = 0.45  # opening up (beta > 0): the pin's head must first touch the tooth at least this far below
-    #   the arm's upper edge. Close to the arm's last layers, the arm turns aside or its teeth get squashed (plates 5
-    #   and 6: up to 0.19 failed, 0.26 to 0.29 failed twice in six, 0.47 worked)
+    rib: float = 0.4  # only near ±90 (from ±60): a rib under the arm's free end, this far below it, so the pin can't
+    #   push the arm down. 0.4 = two layers of air: one layer can fuse. 0 = no rib
+    first_touch: float = 0.25  # opening up (beta > 0): the pin's head must first touch the tooth at least this far below
+    #   the arm's upper edge. Closer to the arm's last layers, the arm turns aside or its teeth get squashed
+    first_touch_max: float = 0.55  # ... and from 80 on a warning beyond this: 0.60 failed at 90 (plate 7). Towards 0 the
+    #   first touch gets deeper by itself (M: 0.74 at 45), and that works
     wall: float = 0.8  # least material around the socket
 
     def __post_init__(self):  # checks every row AND every override
@@ -120,6 +130,7 @@ class SnapParams:
         need(self.click > 0.1, f"the tooth bites only {self.click:.2f}: make neck_d {self.neck_d} smaller or opening_d {self.opening_d} bigger")
         need(self.tooth_gap < self.groove_r, f"tooth_gap {self.tooth_gap} must be smaller than groove_r {self.groove_r}")
         need(self.head_fillet < self.head_r, f"head_fillet {self.head_fillet} is bigger than the head")
+        need(self.head_l >= 0.05, f"head_l {self.head_l} must be at least 0.05")
         need(self.to_neck > self.groove_r, f"to_neck {self.to_neck} must be bigger than groove_r {self.groove_r}")
         need(min(self.arm_h, self.arm_h90) / 2 - self.bridge_t > 0.2, f"arm_h {self.arm_h} / {self.arm_h90} leaves no room for a tooth above the bridge")
         for name, gap in (("gap_top", self.gap_top), ("gap_bottom", self.gap_bottom)):
@@ -136,6 +147,8 @@ class SnapParams:
         need(self.lead_in > self.bite + 0.1, f"lead_in {self.lead_in} is too narrow: the arms would land on the tip's flat end")
         z_dome = self.profile().z_dome
         need(self.neck_z + self.tip_l > z_dome + 0.2, f"tip_l {self.tip_l} must be bigger than {z_dome + 0.2 - self.neck_z:.2f}")
+        need(self.shaft_l == 0 or self.shaft_l >= 2 * SHAFT_CHAMFER, f"shaft_l {self.shaft_l} must be 0 (no dowel) or at least {2 * SHAFT_CHAMFER}")
+        need(self.shaft_gap >= 0, f"shaft_gap {self.shaft_gap} must not be negative")
 
     # derived values: properties, never stored
     @property
@@ -148,8 +161,13 @@ class SnapParams:
         return max(0.0, self.head_r - self.lead_in)
 
     @property
-    def neck_z(self) -> float:  # from the mating face
+    def neck_z(self) -> float:  # from the snap's front: the mating face, or the end of a dowel's shaft
         return self.front_t + self.to_neck
+
+    @property
+    def shaft_r(self) -> float:
+        """A dowel's shaft: as thick as the pin's base, its widest point."""
+        return self.profile().base_r
 
     @property
     def nose_r(self) -> float:
@@ -223,14 +241,14 @@ class SnapParams:
         return SimpleNamespace(
             center=(cx, cz), base_r=base_r, cone_angle=cone_angle, cone_end=cone_end,
             alpha=alpha, arc_end=arc_end, fillet_start=fillet_start, fillet_z=fillet_z,
-            z_dome=fillet_z + 0.1, z_tip=p.neck_z + p.tip_l,
+            z_dome=fillet_z + p.head_l, z_tip=p.neck_z + p.tip_l,
         )  # fmt: skip
 
 
 SIZES: dict[str, SnapParams] = {  # the table's rows. What was printed, and how it went: docs/test_prints.md
-    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=1.1, tip_l=1.5, front_t=0.4, arm_h=1.2, arm_h90=1.5, arm_l=2.15, arm_l90=2.4, tooth_w=1.6, preload=0.15, gap_top=0.6),  # arm_l: not deeper than the old S at 0
-    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.2, tip_l=1.6, front_t=0.4, groove_r=0.55),
-    "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.2, tip_l=1.7, front_t=0.4, groove_r=0.55, arm_h=2.4, arm_h90=2.4, tooth_w=2.4),
+    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=1.0, tip_l=1.9, front_t=0.4, arm_h=1.2, arm_h90=1.5, arm_l=2.15, arm_l90=3.1, tooth_w=1.6, preload=0.15, gap_top=0.6),  # arm_l: not deeper than the old S at 0
+    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.1, tip_l=2.0, front_t=0.4, groove_r=0.55, arm_l90=3.2),
+    "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.1, tip_l=2.1, front_t=0.4, groove_r=0.55, arm_h=2.4, arm_h90=2.4, arm_l90=3.2, tooth_w=2.4),
 }
 
 
@@ -250,7 +268,18 @@ def _angle(center: tuple, point: tuple) -> float:
     return degrees(atan2(point[1] - center[1], point[0] - center[0])) % 360
 
 
-def _pin(p: SnapParams) -> Part:
+def _snap(p: SnapParams) -> SnapParams:
+    """The same without a dowel's shaft: the snap is drawn without it, and then moved deeper by shaft_l."""
+    return replace(p, shaft_l=0.0)
+
+
+def _pin(p: SnapParams, root: bool = True) -> Part:
+    """The pin. A dowel: its shaft first, with a chamfer at the root (root=False: none, for a double pin)."""
+    if s := p.shaft_l:
+        r, c = p.shaft_r, SHAFT_CHAMFER if root else 0.0
+        corner = [(r + c, 0), (r, c)] if c else [(r, 0)]
+        shaft = revolve(Plane.XZ * Polygon((0, 0), *corner, (r, s), (0, s), align=None), Axis.Z)
+        return shaft + Pos(0, 0, s) * _pin(_snap(p))
     q, r, f = p.profile(), p.groove_r, p.head_fillet
     a0, a1 = _angle(q.center, q.cone_end), _angle(q.center, q.arc_end)
     edges = [
@@ -325,6 +354,10 @@ def _room(p: SnapParams, beta: float) -> SimpleNamespace:
     .plane is the plane the arms lie in. Local x: bending, y: towards the root, z: print-up. Origin: on
     the pin's axis, at the depth .arm_z. .h (half the arm's height), .floor and .ceiling count from there.
     """
+    if s := p.shaft_l:  # a dowel: the snap's room, moved deeper
+        m = _room(_snap(p), beta)
+        plane = Plane(m.plane.origin + Vector(0, 0, s), x_dir=m.plane.x_dir, z_dir=m.plane.z_dir)
+        return SimpleNamespace(**{**vars(m), "plane": plane, "arm_z": m.arm_z + s})
     b, r = radians(beta), p.opening_d / 2
     sinb, cosb, steep = sin(b), cos(b), abs(sin(b))
     h = p.arm_height(beta) / 2
@@ -409,21 +442,40 @@ def _roof_angle(p: SnapParams, beta: float, mouth_angle: float) -> float:
     return degrees(needed) if needed > radians(3) else 0.0
 
 
-def _pocket(p: SnapParams, beta: float) -> Part:
-    """The hole for the pin: round, with a roof where it would be too flat to print."""
-    half, mouth_angle = _pocket_profile(p, beta)
+def _roofed(half: Face, roof: float, reach: float) -> Part:
+    """A half section (radius, z) revolved around Z, with a roof (teardrop) of `roof` degrees on top. 0 = round.
+
+    Revolve everything but the top. The gap is closed by extruding the two open ends until they meet above the
+    middle (at x = 0): flat walls that continue the round ones without an edge. All pieces share complete faces,
+    which is the easiest case for a boolean. reach: more than the widest radius.
+    """
     half = Plane.XZ * half
-    roof = _roof_angle(p, beta, mouth_angle)
     if not roof:
         return revolve(half, Axis.Z)
-    # Revolve everything but the top. The gap is closed by extruding the two open ends until they
-    # meet above the middle (at x = 0): flat walls that continue the round ones without an edge.
-    # All pieces share complete faces, which is the easiest case for a boolean.
     side = Rot(Z=90 + roof) * half
     round_part = revolve(side, Axis.Z, 360 - 2 * roof)
-    wall = extrude(side, amount=4 * p.opening_d, dir=(cos(radians(roof)), sin(radians(roof)), 0))
+    wall = extrude(side, amount=2 * reach, dir=(cos(radians(roof)), sin(radians(roof)), 0))
     wall = split(wall, Plane.YZ, keep=Keep.BOTTOM)  # x < 0
     return round_part + [wall, mirror(wall, Plane.YZ)]
+
+
+def _pocket(p: SnapParams, beta: float) -> Part:
+    """The hole for the pin: round, with a roof where it would be too flat to print. A dowel: its bore first."""
+    if s := p.shaft_l:
+        return _bore(p, beta) + Pos(0, 0, s) * _pocket(_snap(p), beta)
+    half, mouth_angle = _pocket_profile(p, beta)
+    return _roofed(half, _roof_angle(p, beta, mouth_angle), 2 * p.opening_d)
+
+
+def _bore(p: SnapParams, beta: float) -> Part:
+    """The hole for a dowel's shaft, from the mating face to the snap's front: a 45° chamfer at the mouth (room for
+    the pin's root, and against the elephant's foot), and a roof where it would be too flat to print. The roof
+    is a teardrop: its walls touch the shaft, so it can go up hardly further than sideways. The mouth gets its
+    own: opening down, its upper side gets flat sooner (at -45 it's a ceiling), and the shaft shouldn't pay for it."""
+    big, c, end = p.shaft_r + p.shaft_gap, SHAFT_CHAMFER + 0.1, p.shaft_l + 0.01
+    mouth = Polygon((0, 0), (big + c, 0), (big, c), (0, c), align=None)
+    shaft = Polygon((0, c), (big, c), (big, end), (0, end), align=None)
+    return _roofed(mouth, _roof_angle(p, beta, radians(45)), big + c) + _roofed(shaft, _roof_angle(p, beta, 0.0), big + c)
 
 
 def _box(x: tuple, y: tuple, z: tuple) -> Part:
@@ -472,6 +524,9 @@ def _slot(p: SnapParams, beta: float) -> Part:
 
 def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
     """One side (x < 0): the .slot to cut away, and what stays in it: .arm, .tooth, .bridge and .rib (or None)."""
+    if s := p.shaft_l:  # a dowel: the snap's, moved deeper
+        parts = _arm_parts(_snap(p), beta)
+        return SimpleNamespace(**{name: part and Pos(0, 0, s) * part for name, part in vars(parts).items()})
     m, far = _room(p, beta), 100.0
     arms, h = m.plane, m.h
     x0, x1 = p.arm_x, p.arm_x + p.arm_t
@@ -503,6 +558,7 @@ def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
 def _arm_h_needed(p: SnapParams, beta: float) -> float:
     """Opening up (beta > 0): the tooth's working face points down, and the slope that starts above the
     bridge must not reach it. Checked at both ends of the face."""
+    p = _snap(p)  # a dowel: the snap's own frame
     q, needed = p.profile(), 0.0
     for x, z in (q.arc_end, q.fillet_start):
         depth = (z - _room(p, beta).arm_z) * sin(radians(beta))  # how far below the arm's middle
@@ -519,6 +575,8 @@ def _first_touch(p: SnapParams, beta: float) -> float:
     """
     if beta <= 0:
         return inf
+    if p.shaft_l:
+        return _first_touch(_snap(p), beta)
     m, q = _room(p, beta), p.profile()
     sinb, cosb, slope = sin(radians(beta)), cos(radians(beta)), tan(radians(p.overhang))
     r, a = p.groove_r - p.tooth_gap, q.alpha
@@ -553,6 +611,10 @@ def _negative(p: SnapParams, beta: float) -> Part:
     if (touch := _first_touch(p, beta)) < p.first_touch - 1e-6:
         neck = p.to_neck + (p.first_touch - touch) / sin(radians(beta))
         raise ValueError(f"snap fit: at beta {beta:g} the pin first touches the tooth only {touch:.2f} below the arm's upper edge, {p.first_touch} needed (first_touch): make to_neck at least {neck:.2f}, or gap_front {p.gap_front} smaller")
+    if beta >= 80 and touch > p.first_touch_max + 1e-6:
+        warnings.warn(f"snap fit: at beta {beta:g} the pin first touches the tooth {touch:.2f} below the arm's upper edge, more than first_touch_max {p.first_touch_max}: that failed at 90 (plate 7)", stacklevel=2)
+    if s := p.shaft_l:
+        return _bore(p, beta) + Pos(0, 0, s) * _negative(_snap(p), beta)
     side = _arm_parts(p, beta)
     cut = side.slot - [part for part in (side.arm, side.bridge, side.rib) if part]
     hole, m = _pocket(p, beta), _room(p, beta)
@@ -570,6 +632,12 @@ def _block(p: SnapParams, beta: float) -> Part:
 
 
 # %% The components
+def lying_bed(p: SnapParams) -> float:
+    """A pin printed lying gets a flat side: where it is cut (y, in the pin's frame). The neck just touches the bed
+    too: one long first layer. A dowel: only DOWEL_FLAT off its shaft, so that its bore still holds it."""
+    return DOWEL_FLAT - p.shaft_r if p.shaft_l else 0.05 - p.neck_d / 2
+
+
 class SnapPin(BasePartObject):
     """The pin, pointing to +Z. Origin: center of its base. Joint: "mate" at the origin."""
 
@@ -595,6 +663,7 @@ class SnapDoublePin(BasePartObject):
     Origin: its middle, where the two parts touch. Joint: "mate" at the origin, as the pin's.
     flat=True: a flat side (towards -Y) to lie on when printing, `Rot(X=90) * pin`: then its layers run along
     the pin. Plug it in with the flat side facing up or down, as the sockets are printed, never the arms.
+    A dowel (shaft_l): the flat side up, into the bores' roofs, if they have one (beta near 0).
     flat=False: round, printed standing on one of its ends.
     """
 
@@ -609,10 +678,10 @@ class SnapDoublePin(BasePartObject):
         **overrides: float,
     ):
         p = _params(variant, overrides)
-        pin = _pin(p)
+        pin = _pin(p, root=False)
         body = pin + mirror(pin, Plane.XY)
-        if flat:  # the neck just touches the bed too: one long first layer
-            body &= _box((-99, 99), (0.05 - p.neck_d / 2, 99), (-99, 99))
+        if flat:
+            body &= _box((-99, 99), (lying_bed(p), 99), (-99, 99))
         super().__init__(part=body, rotation=rotation, align=align, mode=mode)
         self.p = p
         self.label, self.color = f"snap double pin {variant if isinstance(variant, str) else 'custom'}", Color("orange")

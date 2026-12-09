@@ -68,16 +68,39 @@ def test_beam_and_rib(beta, values):
     assert bool(sf._arm_parts(p, beta).rib) == (p.rib > 0 and abs(beta) >= 60)
 
 
+@pytest.mark.parametrize("size, values", [("M", {}), ("L", dict(shaft_l=6.0))])  # and a double dowel
 @pytest.mark.parametrize("flat, bottom_axis, area", [(True, Axis.Y, 8), (False, Axis.Z, 2)])
-def test_double_pin(flat, bottom_axis, area):
+def test_double_pin(size, values, flat, bottom_axis, area):
     """It sits in both sockets like a normal pin does, and the teeth don't notice its flat side."""
-    pin, socket = SnapDoublePin("M", flat=flat), SnapSocket("M", 0)
-    normal = (SnapPin("M") & socket).volume
+    p = replace(SIZES[size], **values)
+    pin, socket = SnapDoublePin(p, flat=flat), SnapSocket(p, 0)
+    normal = (SnapPin(p) & socket).volume
     for side in (socket, mirror(socket, Plane.XY)):
         assert (pin & side).volume == pytest.approx(normal, rel=1e-3)
     assert pin.is_valid and len(pin.solids()) == 1
-    bottom = pin.faces().sort_by(bottom_axis)[0]  # lying on its flat side, or standing on a tip
-    assert bottom.geom_type == GeomType.PLANE and bottom.area > area
+    bottom = pin.faces().group_by(bottom_axis)[0]  # lying on its flat side (a dowel: shaft and heads), or standing on a tip
+    assert all(face.geom_type == GeomType.PLANE for face in bottom) and sum(face.area for face in bottom) > area
+
+
+@pytest.mark.parametrize("beta", (-90, -45, 0, 45, 90))
+def test_dowel(beta):
+    """The snap is the same as without the shaft, only deeper. The bore holds the shaft all around: it touches the
+    bore when moved 1.25 shaft_gap in any direction (a roof gives 1.15 upwards), and not when moved 0.9."""
+    p = replace(SIZES["L"], shaft_l=6.0)
+    assert check(p, beta) == []
+    snap, dowel = SnapSocketNegative("L", beta), SnapSocketNegative(p, beta)
+    assert (dowel & Pos(0, 0, 6) * snap).volume == pytest.approx(snap.volume, rel=1e-4)
+    socket = SnapSocket(p, beta)
+    shaft = Pos(0, 0, 1) * Cylinder(p.shaft_r, 4.5, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    for turn in range(0, 360, 45):
+        way = Vector(cos(radians(turn)), sin(radians(turn)), 0) * p.shaft_gap
+        assert (Pos(way * 0.9) * shaft & socket).volume < 1e-7
+        assert (Pos(way * 1.25) * shaft & socket).volume > 1e-5
+
+
+def test_first_touch_max_warns():
+    with pytest.warns(UserWarning, match="first_touch_max"):
+        SnapSocketNegative("M", 90, to_neck=1.4)
 
 
 @pytest.mark.parametrize("beta", (-5, 0, 5))
@@ -96,7 +119,9 @@ def test_pin_does_not_depend_on_the_arms():
         (lambda: SnapPin("M", neck_d=4), "bites only"),
         (lambda: SnapSocket("M", 100), "between -90"),
         (lambda: SnapSocket("M", 90, gap_front=1.2), "doesn't fit behind the front wall"),
-        (lambda: SnapSocket("M", 90, to_neck=1.0), "first touches the tooth only 0.26"),  # plate 6's block 22 at 90
+        (lambda: SnapSocket("M", 90, to_neck=1.0, tip_l=1.6, arm_l90=2.5, first_touch=0.45), "first touches the tooth only 0.26"),  # plate 6's block 22 at 90
+        (lambda: SnapSocket("M", 90, to_neck=0.9), "first touches the tooth only 0.20"),
+        (lambda: SnapPin("L", shaft_l=0.5), "shaft_l"),
         (lambda: SnapSocket("M", 0, arm_h=3.4), "too high"),
         (lambda: SnapPin("M", tip_l=0.5), "tip_l"),
         (lambda: SnapPin("M", gap_side=0.5), "so far the arm bends"),

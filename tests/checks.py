@@ -64,7 +64,7 @@ def hanging_edges(p: SnapParams, beta: float) -> list[tuple[float, float, float]
     """The edges of the ceiling's first layer that hang over a slot: (length, how far from straight, how far
     off the arm's direction in degrees). Straight and along the arm = a bridge that can be pulled tight."""
     m = sf._room(p, beta)
-    front = p.front_t - m.step * max(0.0, sin(radians(beta))) + 0.02  # what's in front of it lies on the front wall
+    front = p.shaft_l + p.front_t - m.step * max(0.0, sin(radians(beta))) + 0.02  # what's in front of it lies on the front wall
     inside = lambda q: m.slot_in + 0.02 < abs(q.X) < m.slot_x - 0.02 and m.y0 + 0.02 < q.Y < m.y1 - 0.02
     layer = (m.plane.location.inverse() * SnapSocket(p, beta)) & Plane.XY.offset(m.ceiling + m.step / 2) * Rectangle(50, 50)
     found = []
@@ -93,7 +93,7 @@ def broken_bridge(p: SnapParams, beta: float) -> bool:
     Looks along the bridge at three heights: near ±45 the front wall's face is slanted."""
     m = sf._room(p, beta)
     socket, x = m.plane.location.inverse() * SnapSocket(p, beta), sum(m.bridge_x) / 2
-    y0 = max(m.y0, (p.front_t - m.arm_z - m.h * sin(radians(beta))) / max(cos(radians(beta)), 1e-9))  # the slot's end, or the front wall
+    y0 = max(m.y0, (p.shaft_l + p.front_t - m.arm_z - m.h * sin(radians(beta))) / max(cos(radians(beta)), 1e-9))  # the slot's end, or the front wall
     for part in (0.1, 0.5, 0.9):
         line = socket & sf._box((x - 0.01, x + 0.01), (y0 - 0.2, m.y1 + 0.2), (-m.h + part * p.bridge_t - 0.005, -m.h + part * p.bridge_t + 0.005))
         if len(line.solids()) != 1 or line.bounding_box().size.Y < m.y1 - y0 + 0.2:

@@ -17,7 +17,7 @@ case -= place * SnapSocketNegative("M", beta=beta)
 lid += place * SnapPin("M")
 ```
 
-**Status:** S, M and L work at 0, ±45 and -90 (test plate 6, PETG), L also at 90. **At 90 M and S failed:** the pin first touches the tooth too close to the arm's upper edge. The table now has their pin's neck 0.2 deeper; test plate 7 checks it, not printed yet. See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
+**Status:** with the table of plate 8 (a gentler first push: a pointier pin, longer arms at ±90), S, M and L work at 0, ±45 and -90 (PETG), **and at 90 11 times in 12** (plate 7's table: about 4 in 5). After the first click the pin can turn in the socket, most of all at 0. The first dowel, which carries bending, works but can pivot slightly. Next: a shallower groove, so the teeth keep pressing (plate 9, proposed). See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
 
 ## How it works
 
@@ -34,6 +34,7 @@ lid += place * SnapPin("M")
 | --- | --- |
 | `SnapPin("M")` | the pin: add it to a part |
 | `SnapDoublePin("M")` | a loose pin for two sockets, when neither part can have a pin. Printed lying on its flat side, or with `flat=False` round and standing on a tip (holds much better; give it a brim) |
+| `SnapPin("L", shaft_l=6)` | a dowel (not tested yet): a round shaft before the snap, in a close bore, carries bending. The socket needs the same `shaft_l`, and gets that much deeper. `SnapDoublePin` too |
 | `SnapSocketNegative("M", beta)` | subtract it from a part: that makes the socket |
 | `SnapSocket("M", beta)` | a block with the socket and the thinnest walls: is there enough room in your part? |
 | `snapfit("M", beta)` | all three |
