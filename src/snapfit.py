@@ -66,7 +66,7 @@ class SnapParams:
     tip_l: float  # from the neck to the tip
     lead_in: float = 1.0  # width of the tip's round edge. The rest of the tip is flat: round would only be longer
     front_t: float = 0.6  # the socket's front wall
-    groove_r: float = 0.4  # radius at the neck
+    groove_r: float = 0.4  # radius at the neck. The tooth's round nose follows it: bigger = a longer tooth along the pin
     release_angle: float = 60.0  # alpha: slope under the head, from the pin's axis. 90 = round groove only
     head_fillet: float = 0.15  # edge between that slope and the head
     head_l: float = 0.1  # the head's straight part, at full radius, between the fillet and the tip's round edge
@@ -246,9 +246,11 @@ class SnapParams:
 
 
 SIZES: dict[str, SnapParams] = {  # the table's rows. What was printed, and how it went: docs/test_prints.md
-    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=1.0, tip_l=1.9, front_t=0.4, arm_h=1.2, arm_h90=1.5, arm_l=2.15, arm_l90=3.1, tooth_w=1.6, preload=0.15, gap_top=0.6),  # arm_l: not deeper than the old S at 0
-    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.1, tip_l=2.0, front_t=0.4, groove_r=0.55, arm_l90=3.2),
-    "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.1, tip_l=2.1, front_t=0.4, groove_r=0.55, arm_h=2.4, arm_h90=2.4, arm_l90=3.2, tooth_w=2.4),
+    # neck_d: the head pushes the arm about 0.25 beyond its rest (S 0.20). More only stays bent: the tooth stops pressing
+    # groove_r: with that shallow groove, as long a tooth along the pin as before (plate 9)
+    "S": SnapParams(opening_d=3, neck_d=2.4, to_neck=1.0, tip_l=1.9, front_t=0.4, arm_h=1.2, arm_h90=1.5, arm_l=2.15, arm_l90=3.1, tooth_w=1.6, preload=0.15, gap_top=0.6, groove_r=0.5),  # arm_l: not deeper than the old S at 0
+    "M": SnapParams(opening_d=4, neck_d=3.3, to_neck=1.1, tip_l=2.0, front_t=0.4, groove_r=0.65, arm_l90=3.2),
+    "L": SnapParams(opening_d=6, neck_d=5.3, to_neck=1.1, tip_l=2.1, front_t=0.4, groove_r=0.65, arm_h=2.4, arm_h90=2.4, arm_l90=3.2, tooth_w=2.4),
 }
 
 

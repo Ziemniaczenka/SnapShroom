@@ -443,10 +443,59 @@ At 90 the socket is 0.7 longer beside the hole: M 5.4 instead of 4.7 (old Fusion
 
 - **The gentler first push works at 90.** On the same plate the new table worked 11 times in 12 at 90 (34 five in six, 35 and 36 three in three), plate 7's M (37) in neither of its two. That M over plates 7 and 8: 3 in 6. One failure is left, and it's the old one: an arm turns at the first push. Better, but not yet "every time".
 - **45 is no longer the weaker one.** On plate 7 it was, in both blocks. Its arms are now 0.35 longer. In 35 it's -45 and 90 that are a bit weaker: one body each.
-- **Why L turns freely at 0, and only there** (estimated): after the first click the arm stays bent further than its preload, so the tooth no longer presses on the neck. How far depends on the arm's length: 0.15 at 0 (2.5 long), 0.10 at ±45 (2.85), 0.03 at ±90 (3.2). Only 0 turns, so the order fits. The reason: the head pushes the arm 0.35 beyond where it rests, but at 0 it springs back only about 0.2 of that; for the rest the root gives in. That part only adds to what stays bent. The estimate says the same for M and S at 0 (not checked yet).
+- **Why L turns freely at 0, and only there** (estimated): after the first click the arm stays bent further than its preload, so the tooth no longer presses on the neck. How far depends on the arm's length: 0.15 at 0 (2.5 long), 0.10 at ±45 (2.85), 0.03 at ±90 (3.2). Only 0 turns, so the order fits. The reason: the head pushes the arm 0.35 beyond where it rests, but at 0 it springs back only about 0.2 of that; for the rest the root gives in. That part only adds to what stays bent. The estimate says the same for M and S at 0. Checked afterwards: not as loose as L, but slightly looser than at the other angles.
 - **"Much weaker"** isn't in the estimate: it holds about the same at every angle (L: 9.4 / 9.4 / 9.7 N). A tooth that doesn't touch the neck leaves play along the pin, and that feels looser. One body.
-- **The dowel pivots, probably for two reasons.** With 0.1 of air in the bore the shaft can tilt by about 1.9°, but only as far as the two faces can open. And nothing pulls the faces together: with arms 1.2 thick the snap's arm stays bent 0.22 beyond its preload (estimated, more than anywhere else).
+- **The dowel pivots, for two reasons.** With 0.1 of air in the bore the shaft can tilt by about 1.9°, but only as far as the two faces can open. And nothing pulls the faces together: with arms 1.2 thick the snap's arm stays bent 0.22 beyond its preload (estimated, more than anywhere else). Checked afterwards: with the two sockets pressed together it still moves, a bit less. So both count. The standing dowel moves a bit more than the lying one.
 - **The strong arms felt medium** (38). Estimated 18 N against 9.4 for medium L. At the first click the root of a 1.2 thick arm is strained 15.8 % (medium 10.6 %), so more of it stays bent. On plate 5, Z (M with the same arms) felt strong. One pair each.
+
+## Plate 9: blocks 39–41 with a shallower groove, 90 alone, the double dowel 42 (built Dec 9, 2026)
+
+One file in `out/`: `test_plate_39-42` (24 bodies, 140 × 82 mm), no windows this time. Print as it lies, without supports. The standing double dowel stands on its tip: give it a brim. Every bridge line is part of a longer wall path, also under the dowel's taller arms (checked in the sliced plate, OrcaSlicer, 0.2 mm).
+
+New in the table, from plate 8 (the reasons: plate 8's "What we learned", and [plan.md](plan.md)):
+
+- **The groove 0.1 shallower** (`neck_d` 0.2 bigger: S 2.4, M 3.3, L 5.3). The head pushes the arm less far beyond its rest (M and L 0.25 instead of 0.35, S 0.20), so less of it stays bent. Estimated: at 0 the tooth then misses the neck by only 0.06 (plate 8: 0.15), at ±45 and ±90 it keeps pressing. The first push gets 20–25 % lighter at every angle.
+- **The tooth's radius 0.1 bigger** (`groove_r`: S 0.5, M and L 0.65; the user's idea). With the shallower groove alone the tooth would get shorter along the pin; this makes it as long as on plate 8. It costs about 5 % of the holding force (S 8–14 %).
+- The depth and the pin's length stay the same. At 90 the pin first touches the tooth 0.38 (M), 0.40 (S) and 0.39 (L) below the arm's upper edge (plate 8: 0.40–0.42).
+
+Estimated, first push at 0 / 45 / 90 and what it holds after the first click:
+
+| | First push | Holds | Plate 8: first push | Plate 8: holds |
+| --- | --- | --- | --- | --- |
+| S | 7.7 / 5.9 / 4.4 N | 5.0 / 5.5 / 6.0 N | 10.2 / 7.9 / 6.1 N | 5.4 / 6.1 / 7.4 N |
+| M | 12.0 / 9.2 / 7.1 N | 7.4 / 7.3 / 7.3 N | 15.3 / 11.9 / 9.3 N | 7.8 / 7.8 / 8.0 N |
+| L | 13.8 / 10.6 / 8.2 N | 8.9 / 8.7 / 8.8 N | 17.5 / 13.6 / 10.6 N | 9.4 / 9.4 / 9.7 N |
+
+**The dowel 42** is 38 with three changes:
+
+- plate 9's groove;
+- taller arms instead of thicker ones (`arm_h=3.8, arm_t=1.0`; 38: 2.4 and 1.2). The force grows with the height without straining the root more. At 0 that costs no room: the socket's height comes from the hole;
+- a closer bore (`shaft_gap=0.05`, 38: 0.1), so it can tilt about 1° instead of 1.9°.
+
+The shaft is 6.14 thick (38: 6.22; the pin's base got thinner with the groove). Estimated: it holds 20 N (38: 18 by the estimate, it felt medium; medium L 8.9), the first push takes 37 N (38: 45), the root is strained 10.8 % as plate 8's medium (38: 15.8 %). The socket is 9.3 wide (38: 9.7). Again one double dowel lying (flat side up, into the roofs) and one standing.
+
+| Version | What it is | Printed at |
+| --- | --- | --- |
+| 39 | the new table's M | block, 90 four times alone (no pin: use the block's) |
+| 40 | the new table's S | block, 90 twice alone |
+| 41 | the new table's L | block, 90 twice alone |
+| 42 | L double dowel, `shaft_l=6, shaft_gap=0.05`, taller arms (`arm_h=3.8, arm_t=1.0`) | two sockets at 0, two double dowels: one lying, one standing |
+
+Socket depth at 0 / 45 / -45 / 90 / -90 (old Fusion: M and L 4.2 / – / – / 4.4 / 4.4, S 3.73 at 0):
+
+| | 0 | 45 | -45 | 90 | -90 |
+| --- | --- | --- | --- | --- | --- |
+| 39 (M) | 4.06 | 4.71 | 5.00 | 3.80 | 3.80 |
+| 40 (S) | 3.61 | 4.22 | 4.40 | 3.60 | 3.60 |
+| 41 (L) | 4.06 | 4.85 | 5.25 | 3.90 | 4.20 |
+| 42 (dowel) | 10.06 | | | | |
+
+**What to look at:**
+
+- 0: does the pin still turn, compared with plate 8's blocks (34, 35, 36)? Is there play along the pin?
+- Force, against plate 8's blocks: about the same (estimated 5 % less), or weaker? Is the click still clear?
+- 90: does it work every time? 39 five times (block and alone), 40 and 41 three times each.
+- 42: does it still pivot, pressed together and not? Is it stronger than 38? Does the shaft slide in, or is 0.05 too tight (the standing one and the lying one)?
 
 ## Old Fusion 360 version
 

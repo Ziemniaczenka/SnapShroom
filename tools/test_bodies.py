@@ -359,23 +359,18 @@ def test_pair(variant: str | SnapParams, beta: float | None, version: str, x: fl
 
 
 # %% The test plate: one row = one printed pair (version, size, beta, values that differ from the table)
-STRONG_0 = dict(arm_t=1.2)  # the strong step at 0 (Z, plate 5), the same pin. At ±90 still open
+STRONG_L0 = dict(arm_h=3.8, arm_t=1.0)  # the strong step for L at 0: taller arms give force without more strain. M's can't grow
 WINDOW = dict(window=True)  # no pins: use the pins of the same version
 ALONE = dict(pin=False)  # the socket alone: use a pin of the same version
-PLATE_7_M = dict(to_neck=1.2, tip_l=1.6, arm_l90=2.5, rib=0.2)  # 28: the table's M before plate 8
-DOWEL = dict(shaft_l=6.0, double=True, tilt=(90, 0))  # a double dowel: two sockets, one pin lying, one standing
+DOWEL = dict(shaft_l=6.0, shaft_gap=0.05, double=True, tilt=(90, 0))  # two sockets, a double dowel lying, one standing
 TESTS: list[tuple[str, str, float | None, dict]] = [  # beta None: a block with all five
-    ("34", "M", None, {}),  # the table: a pointier tip, longer arms at ±90, the neck 0.1 shallower, the rib lower
-    ("35", "S", None, {}),
-    ("36", "L", None, {}),
-    *[("34", "M", 90, ALONE)] * 4,  # 90 alone, several times: does it work every time now?
-    *[("35", "S", 90, ALONE)] * 2,
-    *[("36", "L", 90, ALONE)] * 2,
-    ("37", "M", 90, PLATE_7_M),  # 28 again, on the same plate: the reference
-    ("37", "M", 90, PLATE_7_M | ALONE),
-    ("38", "L", 0, DOWEL | STRONG_0),
-    ("34", "M", 90, WINDOW),
-    ("34", "M", 45, WINDOW),
+    ("39", "M", None, {}),  # the table: the groove 0.1 shallower, the tooth's radius 0.1 bigger
+    ("40", "S", None, {}),
+    ("41", "L", None, {}),
+    *[("39", "M", 90, ALONE)] * 4,  # 90 alone, several times
+    *[("40", "S", 90, ALONE)] * 2,
+    *[("41", "L", 90, ALONE)] * 2,
+    ("42", "L", 0, DOWEL | STRONG_L0),  # 38 pivoted (0.1 of air) and felt medium (arms 1.2 thick)
 ]
 
 def test_plate(tests: list[tuple[str, str, float | None, dict]] = TESTS, width: float = 150) -> Compound:

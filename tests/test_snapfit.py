@@ -119,12 +119,12 @@ def test_pin_does_not_depend_on_the_arms():
         (lambda: SnapPin("M", neck_d=4), "bites only"),
         (lambda: SnapSocket("M", 100), "between -90"),
         (lambda: SnapSocket("M", 90, gap_front=1.2), "doesn't fit behind the front wall"),
-        (lambda: SnapSocket("M", 90, to_neck=1.0, tip_l=1.6, arm_l90=2.5, first_touch=0.45), "first touches the tooth only 0.26"),  # plate 6's block 22 at 90
-        (lambda: SnapSocket("M", 90, to_neck=0.9), "first touches the tooth only 0.20"),
+        (lambda: SnapSocket("M", 90, neck_d=3.1, groove_r=0.55, to_neck=1.0, tip_l=1.6, arm_l90=2.5, first_touch=0.45), "first touches the tooth only 0.26"),  # plate 6's block 22 at 90
+        (lambda: SnapSocket("M", 90, to_neck=0.9), "first touches the tooth only 0.18"),
         (lambda: SnapPin("L", shaft_l=0.5), "shaft_l"),
         (lambda: SnapSocket("M", 0, arm_h=3.4), "too high"),
         (lambda: SnapPin("M", tip_l=0.5), "tip_l"),
-        (lambda: SnapPin("M", gap_side=0.5), "so far the arm bends"),
+        (lambda: SnapPin("M", gap_side=0.4), "so far the arm bends"),
         (lambda: SnapPin("M", rib=0.1), "rib"),
     ],
 )
