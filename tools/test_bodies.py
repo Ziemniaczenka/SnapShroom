@@ -74,7 +74,7 @@ def _marking(text: str, width: float, height: float) -> Sketch:
 def _windows(p: SnapParams, beta: float) -> list[Part]:
     """Two shafts to cut away, from the arms to the outside: up, or down when the opening faces up."""
     m = snapfit._room(p, beta)
-    x = m.edge + 0.5 if m.edge < p.nose_r else m.slot_in  # near 0 the hole is closed by then: leave its ceiling something to lie on
+    x = m.edge + 0.5 if m.edge < p.at(beta).nose_r else m.slot_in  # near 0 the hole is closed by then: leave its ceiling something to lie on
     z = (-99, 0.1 - m.floor) if beta > 0 else (m.ceiling - 0.1, 99)
     shaft = m.plane * snapfit._box((x, m.slot_x), (m.y0, m.y1), z) & Pos(0, 0, p.shaft_l + p.front_t) * Box(99, 99, 99, align=(Align.CENTER, Align.CENTER, Align.MIN))
     if m.rib and beta > 0:  # the rib stands on the bed
@@ -362,15 +362,25 @@ def test_pair(variant: str | SnapParams, beta: float | None, version: str, x: fl
 STRONG_L0 = dict(arm_h=3.8, arm_t=1.0)  # the strong step for L at 0: taller arms give force without more strain. M's can't grow
 WINDOW = dict(window=True)  # no pins: use the pins of the same version
 ALONE = dict(pin=False)  # the socket alone: use a pin of the same version
-DOWEL = dict(shaft_l=6.0, shaft_gap=0.05, double=True, tilt=(90, 0))  # two sockets, a double dowel lying, one standing
+DOWEL = dict(shaft_l=6.0, double=True, tilt=(90, 0))  # two sockets, a double dowel lying, one standing
+WHOLE = dict(travel=0.0)  # the tooth in the groove's bottom, as on plate 8 (34, 36): the arm travels 0.35 (S 0.30)
 TESTS: list[tuple[str, str, float | None, dict]] = [  # beta None: a block with all five
-    ("39", "M", None, {}),  # the table: the groove 0.1 shallower, the tooth's radius 0.1 bigger
-    ("40", "S", None, {}),
-    ("41", "L", None, {}),
-    *[("39", "M", 90, ALONE)] * 4,  # 90 alone, several times
-    *[("40", "S", 90, ALONE)] * 2,
-    *[("41", "L", 90, ALONE)] * 2,
-    ("42", "L", 0, DOWEL | STRONG_L0),  # 38 pivoted (0.1 of air) and felt medium (arms 1.2 thick)
+    ("43", "M", None, {}),  # the table: plate 8's pin. At 0 the arm travels only 0.15, the tooth sits higher on the head's slope
+    ("44", "S", None, {}),
+    ("45", "L", None, {}),
+    ("43", "M", 0, {}),  # 0 once more, each with its own pin
+    ("45", "L", 0, {}),
+    # 0: how far should the arm travel, and why does it stop pressing? Every pin is the block's. arm_l: as deep as the old one
+    ("46", "M", 0, dict(travel=0.2, arm_l=2.46)),
+    ("47", "M", 0, dict(travel=0.11, arm_l=2.36)),
+    ("48", "M", 0, WHOLE | dict(arm_l=3.2)),  # plate 8's socket with arms as long as at 90, too deep (only a test): the strain?
+    ("49", "M", 0, WHOLE | dict(arm_l=2.5, preload=0.35, gap_side=0.75)),  # plate 8's socket, more preload: the estimate says it only stays bent
+    ("50", "L", 0, dict(travel=0.2, arm_l=2.46)),
+    ("51", "L", 0, dict(travel=0.11, arm_l=2.36)),
+    ("52", "L", 0, WHOLE | dict(arm_l=3.2)),
+    # 45 sits higher too (travel 0.25), 90 is plate 8's
+    ("44", "S", 45, ALONE),
+    *[("43", "M", 90, ALONE)] * 2,
 ]
 
 def test_plate(tests: list[tuple[str, str, float | None, dict]] = TESTS, width: float = 150) -> Compound:

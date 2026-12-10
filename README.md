@@ -17,12 +17,12 @@ case -= place * SnapSocketNegative("M", beta=beta)
 lid += place * SnapPin("M")
 ```
 
-**Status:** with the table of plate 8 (a gentler first push: a pointier pin, longer arms at ±90), S, M and L work at 0, ±45 and -90 (PETG), **and at 90 11 times in 12** (plate 7's table: about 4 in 5). After the first click the pin could turn in the socket, most of all at 0. The first dowel, which carries bending, works but can pivot slightly. The table now has a shallower groove with a rounder tooth, so the teeth keep pressing: test plate 9, not printed yet. See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
+**Status:** S, M and L work at 0, ±45 and ±90 (PETG). 90, the hard one, worked 27 times in 28 since the gentler first push of plate 8. At 0 the arms stop pressing after the first click: the pin can turn, and it holds less there. Plate 10 points to the fix: more preload at 0 (one socket, a strong click). Its other idea, a tooth higher on the head's slope at 0 (`travel`, still in the table), made 0 worse. Plate 11 is proposed: plate 8's socket again, with more preload at 0 only. The dowel, which carries bending, works: with a closer bore (`shaft_gap=0.05`) and taller arms, the one printed lying doesn't pivot (plate 9). See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
 
 ## How it works
 
 - **The arms always lie flat when printing,** so they bend within the layers. Only the opening and the teeth turn with `beta`, the printing angle: 90 = opening up, 0 = sideways, -90 = on the build plate.
-- **The teeth rest on the slope under the pin's head** and press a little. That pulls the pin in.
+- **The teeth rest on the slope under the pin's head,** where it's steep (60°), and press a little. That pulls the pin in. Higher up, on the head's round edge, the contact is flatter and holds less (plates 9 and 10).
 - **Each arm is built on a bridge,** two lines wide, from its root to the wall. The bridges should break the first time you put the pin in.
 - **The side wall stops the arm** just behind its furthest position, so it can't be bent too far.
 - **The ceiling over the arms starts with straight bridges.** Curved lines in the air sag, and then the arms stick to the ceiling. There are 3–5 layers of air as well.
@@ -34,7 +34,7 @@ lid += place * SnapPin("M")
 | --- | --- |
 | `SnapPin("M")` | the pin: add it to a part |
 | `SnapDoublePin("M")` | a loose pin for two sockets, when neither part can have a pin. Printed lying on its flat side, or with `flat=False` round and standing on a tip (holds much better; give it a brim) |
-| `SnapPin("L", shaft_l=6)` | a dowel (first test on plate 8: works, can pivot slightly): a round shaft before the snap, in a close bore, carries bending. The socket needs the same `shaft_l`, and gets that much deeper. `SnapDoublePin` too |
+| `SnapPin("L", shaft_l=6)` | a dowel (plates 8 and 9: works; with `shaft_gap=0.05` it doesn't pivot when printed lying): a round shaft before the snap, in a close bore, carries bending. The socket needs the same `shaft_l`, and gets that much deeper. `SnapDoublePin` too |
 | `SnapSocketNegative("M", beta)` | subtract it from a part: that makes the socket |
 | `SnapSocket("M", beta)` | a block with the socket and the thinnest walls: is there enough room in your part? |
 | `snapfit("M", beta)` | all three |

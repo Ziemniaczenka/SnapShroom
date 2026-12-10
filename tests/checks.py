@@ -108,7 +108,7 @@ def self_crossing(shape: Part) -> bool:
 
 def check(p: SnapParams, beta: float) -> list[str]:
     """All problems of one joint, as text. Empty = fine."""
-    problems = []
+    p, problems = p.at(beta), []
     pin, negative, socket = SnapPin(p), SnapSocketNegative(p, beta), SnapSocket(p, beta)
     for name, body in (("pin", pin), ("negative", negative), ("socket", socket)):
         if not body.is_valid or self_crossing(body):
@@ -216,6 +216,7 @@ def estimate(p: SnapParams, beta: float = 0, modulus: float = 2000.0, limit: flo
     "first": a new joint. "later": the arm stays bent a bit after the first click and works in what's left.
     A 3D calculation of 4 sockets gave the same stiffness (within about 20 %). Wear and printing errors are not in it.
     """
+    p = p.at(beta)
     q, step = p.profile(), 0.001
     z = np.arange(0, q.z_tip + 1, step)
     cx, cz = q.center

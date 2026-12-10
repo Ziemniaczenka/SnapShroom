@@ -110,7 +110,22 @@ def test_hole_is_closed_in_steps(size, beta):
 
 
 def test_pin_does_not_depend_on_the_arms():
-    assert SnapPin("M").volume == pytest.approx(SnapPin("M", arm_l=3, arm_t=1.2, preload=0).volume, rel=1e-9)
+    assert SnapPin("M").volume == pytest.approx(SnapPin("M", arm_l=3, arm_t=1.2, preload=0, travel=0.2).volume, rel=1e-9)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_travel(size):
+    """At 0 the arm travels `travel` from the closed joint until the head passes, at ±90 the whole groove, between a
+    mix. The tooth only sits higher on the slope under the head: it still rests there with the arm bent by preload."""
+    p = SIZES[size]
+    whole = replace(p, travel=0.0).click
+    for beta, travel in ((0, p.travel), (45, (p.travel + whole) / 2), (-45, (p.travel + whole) / 2), (90, whole), (-90, whole)):
+        e = estimate(p, beta)
+        assert p.at(beta).click == pytest.approx(travel)
+        assert e["max bend mm"] == pytest.approx(travel + p.preload, abs=0.01)
+        assert e["rest bend mm"] == pytest.approx(p.preload, abs=0.02)
+        assert p.at(beta).at(beta) == p.at(beta)
+    assert replace(p, travel=0.0).at(0) == replace(p, travel=0.0)
 
 
 @pytest.mark.parametrize(
@@ -120,12 +135,14 @@ def test_pin_does_not_depend_on_the_arms():
         (lambda: SnapSocket("M", 100), "between -90"),
         (lambda: SnapSocket("M", 90, gap_front=1.2), "doesn't fit behind the front wall"),
         (lambda: SnapSocket("M", 90, neck_d=3.1, groove_r=0.55, to_neck=1.0, tip_l=1.6, arm_l90=2.5, first_touch=0.45), "first touches the tooth only 0.26"),  # plate 6's block 22 at 90
-        (lambda: SnapSocket("M", 90, to_neck=0.9), "first touches the tooth only 0.18"),
+        (lambda: SnapSocket("M", 90, to_neck=0.9), "first touches the tooth only 0.20"),
         (lambda: SnapPin("L", shaft_l=0.5), "shaft_l"),
         (lambda: SnapSocket("M", 0, arm_h=3.4), "too high"),
         (lambda: SnapPin("M", tip_l=0.5), "tip_l"),
         (lambda: SnapPin("M", gap_side=0.4), "so far the arm bends"),
         (lambda: SnapPin("M", rib=0.1), "rib"),
+        (lambda: SnapPin("M", travel=0.5), "travel 0.5 must be 0"),
+        (lambda: SnapPin("M", travel90=0.1), "travel90 0.1 must be 0"),
     ],
 )
 def test_errors_say_what_is_wrong(make, message):

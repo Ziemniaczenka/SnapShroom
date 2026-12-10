@@ -1,41 +1,57 @@
 # Plan
 
-Where we are (plate 8): 0, ±45 and -90 work in S, M and L, in the blocks and alone. 90 works 11 times in 12 with the table of plate 8 (plate 7's M on the same plate: in neither of two). The failure left is the old one: an arm turns at the first push. L at 0 turns freely and feels weaker. The first double dowel works, but pivots slightly and feels medium. Results and reasons: [test_prints.md](test_prints.md).
+Where we are (plate 10): 90 works with the gentler first push (plates 8 to 10: 27 times in 28). ±45 and -90 work in S, M and L. **0 is the weak angle:** with the table's preload the arms stop pressing there after the first click, the pin turns and holds the least. Plate 10 showed what helps there: more preload (49: a strong click) or long arms (48, 52: medium). What doesn't: any change that moves the tooth off the steep part of the slope under the head (plate 9's groove, plate 10's higher tooth). The double dowel with taller arms (42) works. Results and reasons: [test_prints.md](test_prints.md).
 
-**Plate 9 is built (Dec 9, 2026), not printed yet.** The user agreed to the shallower groove, and added the bigger tooth radius. What's on it: [test_prints.md](test_prints.md).
+**Plate 11 is proposed (Dec 10, 2026), not built:** it needs the user's yes. Until then the table still has plate 10's `travel`, which made 0 worse.
 
-## Now: keep the tooth pressing after the first click (plate 9)
+## Now: more preload at 0 (plate 11, proposed)
 
-After the first click the arm stays bent further than its preload, so the tooth no longer presses on the neck (estimated: 0.15 at 0, 0.10 at ±45, 0.03 at ±90). Plate 8 fits that: L turns freely at 0, M and S are slightly looser there than at the other angles. The cause is the groove: the head pushes the arm 0.35 beyond where it rests (S 0.30), and at 0 the arm springs back only about 0.2 of it; beyond that its root gives in. A deeper groove only adds to what stays bent: afterwards it holds the same (plate 7). So the other way round, in the table since Dec 9:
+The tooth has to rest on the steep part of the slope (60°), and only the whole groove puts it there. What's left to fix at 0 is the short arm losing its press, and 49 shows that more preload makes up for it. The estimate said it wouldn't last: its "stays bent" was far too pessimistic (plate 10).
 
-- **A groove 0.1 shallower:** `neck_d` 0.2 bigger (S 2.4, M 3.3, L 5.3).
-  - The arm stays bent 0.1 less at every angle: at 0 then as at ±45 before, which didn't turn.
-  - The first push gets 20–25 % lighter at every angle, also at 90: the lever that worked on plate 8.
-  - The root is strained less at the first click (M and L at 0: 8.6 % instead of 10.6 %).
-  - Alone, it would cost tooth: 0.1 shorter radially, and 0.1 shorter along the pin (at 90 about half a layer).
-- **The tooth's radius 0.1 bigger** (the user's idea): `groove_r` S 0.5, M and L 0.65. The tooth is then as long along the pin as before: M overlaps the head by more than 0.2 over 0.98 mm, as on plate 8. It costs about 5 % of the force after the first click (S 8–14 %): the round nose meets the head's edge at a gentler slope.
-- **Nothing gets bigger.** The depth stays the same (M at ±45: 0.01 more), and the pin stays as long. Its neck gets thicker, so the pin is stronger; its base 0.04 thinner (L 6.14). At 90 the pin first touches the tooth 0.38–0.40 below the arm's upper edge (plate 8: 0.40–0.42, worked). The checks pass for S, M and L at all five angles.
+- **Back to plate 8's socket everywhere:** the whole groove, arms at 0 2.5 long (M, L) and 2.15 (S), as 34–36. `travel` and `travel90` come out of the code: all they can do is move the tooth onto the head's rounder, flatter edge.
+- **More preload at 0 only.** `preload` becomes the value at 0, and a new `preload90` the value at ±90, with a mix between, as for `arm_l`. `at(beta)` mixes the preload instead of the travel. At ±90 the table's 0.2 (S 0.15) stays: 90 works with it, and more would make its first push harder.
+- **The slot widens only where the bite needs it.** `gap_side` must be at least the bite (preload + groove). With more preload at 0, the slot there gets that much wider by itself, and stays as it is at ±45 and ±90. That check also needs a small tolerance: M with preload 0.25 fails it today, by a rounding error.
+- **Estimated** (plate 8's socket; the first push, the root's strain and the width at 0):
 
-Estimated (clamp: how far the arm still presses after the first click; below 0 it doesn't touch):
+  | Preload at 0 (±45) | M | L | S |
+  | --- | --- | --- | --- |
+  | Now: 0.2, S 0.15 | 15.3 N, 10.6 %, 6.90 | 17.5 N, 10.6 %, 8.90 | 10.2 N, 11.7 %, 5.90 |
+  | 0.25 (0.225), S 0.20 (0.175) | 17.0 N, 11.5 %, 6.90 | 19.3 N, 11.5 %, 8.90 | 11.4 N, 13.0 %, 5.90 |
+  | 0.30 (0.25), S 0.25 (0.20) | 18.8 N, 12.5 %, 7.00 | 21.4 N, 12.5 %, 9.00 | 12.7 N, 14.3 %, 5.90 |
+  | 0.35 (0.275), as 49 | 20.9 N, 13.4 %, 7.10 | 23.6 N, 13.4 %, 9.10 | |
 
-| | Clamp 0 / 45 / 90 | First push 0 / 45 / 90 | Holds 0 / 45 / 90 |
-| --- | --- | --- | --- |
-| S, plate 8 | -0.16 / -0.08 / 0.00 | 10.2 / 7.9 / 6.1 N | 5.4 / 6.1 / 7.4 N |
-| S, plate 9 | -0.06 / +0.01 / +0.09 | 7.7 / 5.9 / 4.4 N | 5.0 / 5.5 / 6.0 N |
-| M, plate 8 | -0.15 / -0.10 / -0.03 | 15.3 / 11.9 / 9.3 N | 7.8 / 7.8 / 8.0 N |
-| M, plate 9 | -0.06 / 0.00 / +0.07 | 12.0 / 9.2 / 7.1 N | 7.4 / 7.3 / 7.3 N |
-| L, plate 8 | -0.15 / -0.10 / -0.03 | 17.5 / 13.6 / 10.6 N | 9.4 / 9.4 / 9.7 N |
-| L, plate 9 | -0.06 / 0.00 / +0.07 | 13.8 / 10.6 / 8.2 N | 8.9 / 8.7 / 8.8 N |
+  The depth stays plate 8's: 4.06 at 0 (M, L), S 3.61, below the old Fusion socket's 4.2 and 3.73. The old Fusion socket is 6.8 (M) and 8.8 (L) wide. Plate 7 had a first push of 20 N at every angle, and 0 was fine with it.
+- **Plate 11** (numbers from 53). 49 (M with 0.35) is the reference; the user has it.
 
-**Plate 9:** blocks 39 (M), 40 (S), 41 (L) with 3 pins each; at 90 alone 39 four times, 40 and 41 twice each; the dowel 42 (below). No references: the user still has plate 8's bodies.
+  | Version | Preload at 0 | Bodies |
+  | --- | --- | --- |
+  | 53 (M), 55 (L) | 0.30 | block, and 0 once more alone |
+  | 54 (S) | 0.25 | block, and 0 once more alone |
+  | 56 (M) | 0.25: no wider than now | 0 alone, twice |
+  | 57 (L), 58 (L) | 0.25, 0.35: L at 0 was always the weakest | 0 alone, twice each |
+  | 59 (S) | 0.20 | 0 alone, twice |
 
-**If 90 still fails now and then,** look at the print: a socket without a rib, more air under the front wall (`gap_front=0.6`, with the neck as deep as X's), and the windows.
+- **Before printing, with plate 10's bodies:** click 49 about 30 times, and try it again the next day. Is it still strong, and does the pin turn? Do the pins in 48 and 52 turn? That shows whether the extra preload lasts.
+- **The estimate needs fixing too.** It should show how steep the contact is at rest, and how much of the click is left with the pin's layer steps: those two sorted plates 9 and 10. Its "stays bent" and "after the first click" numbers are wrong.
+
+What follows from plate 11:
+
+- **More preload keeps pressing, also after many clicks:** the smallest value that's strong enough goes into the table, for every size.
+- **It fades:** then at 0 the arm needs another shape (longer within the same depth, or thinner), to be worked out.
+
+## Tried: the tooth higher at 0 (`travel`, plate 10, Dec 9–10, 2026)
+
+The idea: at 0 the tooth sits higher on the slope under the head, so the short arm bends less (travel 0.15 instead of the whole groove, 0.35) and stays bent less. Result: worse, and the higher, the worse (travel 0.11: L loose, M almost nothing). The tooth then rests on the head's round edge, where the contact is flatter (48° instead of 60°). And the pin's printed layer steps leave only 0.05–0.15 of the travel. Long arms (48, 52) and more preload (49) worked. Details: [test_prints.md](test_prints.md), plate 10.
+
+## Tried: a shallower groove with a rounder tooth (plate 9, Dec 9, 2026)
+
+In the table on Dec 9 only: `neck_d` 0.2 bigger (S 2.4, M 3.3, L 5.3) and `groove_r` 0.1 bigger (S 0.5, M and L 0.65). Estimated: the gap at 0 from 0.15 down to 0.06, the first push 20–25 % lighter. Result: 90 11 in 11, but at 0 the arms still didn't press (M now too). Why it held less (found with plate 10): the tooth rested at 47° on the head's round edge instead of 60°. Details: [test_prints.md](test_prints.md), plate 9.
 
 ## Done: a gentler first push (plate 8, Dec 9, 2026)
 
-In the table since Dec 9: a pointier tip (`tip_l` 0.4 longer), arms 0.7 longer at ±90 (`arm_l90`), two layers of air above the rib (`rib=0.4`), the neck 0.1 nearer the front wall (`to_neck`), and the check `first_touch` as a range (0.25, from 80° a warning above `first_touch_max=0.55`). The first push at 90 got about half as hard (M 20.1 → 9.3 N, estimated), the depth at ±45 grew by 0.14, at 90 the socket got 0.7 longer beside the hole. 90: 11 of 12 work. Why: [test_prints.md](test_prints.md), plate 7 and 8.
+In the table since Dec 9: a pointier tip (`tip_l` 0.4 longer), arms 0.7 longer at ±90 (`arm_l90`), two layers of air above the rib (`rib=0.4`), the neck 0.1 nearer the front wall (`to_neck`), and the check `first_touch` as a range (0.25, from 80° a warning above `first_touch_max=0.55`). The first push at 90 got about half as hard (M 20.1 → 9.3 N, estimated), the depth at ±45 grew by 0.14, at 90 the socket got 0.7 longer beside the hole. 90: 11 of 12 work, on plate 9 11 of 11. Why: [test_prints.md](test_prints.md), plate 7 and 8. If 90 fails again, look at the print: a socket without a rib, more air under the front wall (`gap_front=0.6`, with the neck as deep as X's), and the windows.
 
-## The dowel (asked Dec 8, 2026; first test on plate 8, the second on plate 9)
+## The dowel (asked Dec 8, 2026; tested on plates 8 and 9; waits since Dec 9)
 
 The pins pull out easily when pried, because the head is short. A dowel carries bending: a round shaft between the mating face and the snap, in a bore that fits it closely. The snap behind it stays the same and only holds along the pin. Sketch: `out/dowel_L_sketch.png` (L, sections at 0 and 90; drawn before the decisions below).
 
@@ -58,20 +74,26 @@ The pins pull out easily when pried, because the head is short. A dowel carries 
 
   With `arm_t=0.8` instead it would hold about 14 N, strained 8.6 %, 8.9 wide.
 
-- **Plate 9 (42), decided by the user:** taller arms and a smaller gap. Like 38, but with plate 9's groove, taller arms (`arm_h=3.8, arm_t=1.0`: estimated to hold 20 N, strained like plate 8's medium) and a closer bore (`shaft_gap=0.05`: tilts about 1°). Two sockets at 0, a double dowel lying and one standing.
-- **Later:** the gap (0.0 / 0.05 / 0.10 side by side, one pin fits all), single dowels at -90 and 90, 9 long, a dowel for M.
+- **Plate 9 (42), decided by the user:** taller arms and a smaller gap. Like 38, but with plate 9's groove, taller arms (`arm_h=3.8, arm_t=1.0`: estimated to hold 20 N, strained like plate 8's medium) and a closer bore (`shaft_gap=0.05`: tilts about 1°). Two sockets at 0, a double dowel lying and one standing. **Result: works as meant.** The lying dowel doesn't pivot, the standing one slightly; the force is nice. So the closer bore and the taller arms are right, at least at 0.
+- **In the table since Dec 9:** `shaft_gap` 0.05 by default (the user).
+- **Later** (the user, Dec 9: dowels wait): the bore without air for the standing dowel (`shaft_gap=0`, with 42's dowels), single dowels at -90 and 90, 9 long, a dowel for M. Prying and breaking: not tried yet.
 
 ## After that
 
 - **Then 60 and 75** (and -60, -75), never printed: a block with other faces, or pairs.
-- **The strong step in the code:** a simple way to ask for it (`strength="strong"` or similar), with the same pin. At 0 taller arms where the hole allows it (L up to 3.98: on plate 9 in the dowel), otherwise thicker ones (M's arms can't grow: 2.12 at most, 2.0 now; with `arm_t=1.0` M is strained about 10.8 %, as plate 8's medium, and holds about 1.4 times as much). At ±90 the medium arms are now 3.2 long, as 26's strong ones were: the strong step there needs taller arms (`arm_h90=2.6` and more) or longer ones, or `arm_t` must change with beta too (a new `arm_t90`). Then a strong block, all five angles. The user wants the strong step for the dowel.
+- **The strong step in the code:** a simple way to ask for it (`strength="strong"` or similar), with the same pin. More preload is a step towards strong too (49 on plate 10). So is a steeper slope under the head (`release_angle`): more hold for the same bend, but a new pin. At 0 taller arms where the hole allows it (L up to 3.98: the dowel 42 on plate 9 felt nice), otherwise thicker ones (M's arms can't grow: 2.12 at most, 2.0 now; with `arm_t=1.0` M is strained about 10.8 %, as plate 8's medium, and holds about 1.4 times as much). At ±90 the medium arms are now 3.2 long, as 26's strong ones were: the strong step there needs taller arms (`arm_h90=2.6` and more) or longer ones, or `arm_t` must change with beta too (a new `arm_t90`). Then a strong block, all five angles. The user wants the strong step for the dowel.
 - **The pin's wear** (24: after many cycles weaker, the head wears round). Plate 7: 33 (longer head) against 32, no difference yet; it needs many cycles. If the long head helps: `head_l` for every size (the pin gets longer, the socket only at 90). Not tried yet: pins printed lying (the head's edge is then made of lines, not of layer steps). Why it matters: after the first click the arm works only in its last 0.2 mm of bending, near the head's edge, so a worn edge takes a big part of it. The longer arms at ±90 give more of that range.
-- **The pin turns freely after the first click** (32, 33, 36 at 0): the arm stays bent more than its preload. Plate 9 tries a shallower groove (above). Longer arms keep more preload, but at 0 they cost depth.
+- **The pin turns freely after the first click** (32, 33, 36, 39, 41, 43, 50 at 0). Neither the shallower groove (plate 9) nor the higher tooth (plate 10) stopped it; more preload did (49). Plate 11 (above).
+- **The biggest room over all angles** (asked Dec 9, 2026). The socket's size changes with beta. A design whose angle changes (a parametric part, the same socket in several places) has to keep room for the biggest one. The plan:
+  - **A function** that gives the box holding the negative at every angle, or at every angle in a range (`betas=(-90, 90)`). The box is in the mating frame (X the way the arms bend, Z along the pin), so its sides line up from angle to angle. It also gives the same box with `wall` around it, for a block.
+  - **Sampling:** the biggest isn't at 0 or ±90. Plate 8's M is deepest at -45 (4.99; 4.06 at 0, 3.80 at 90), and its height changes too. So sample every 1° (cached), take the furthest point on each side, and round up a little.
+  - **A test** that the negative at every 5° and at random angles lies inside the box.
+  - The pin is the same at every angle, so only the socket needs this.
 - **Then the clean-up for sharing,** see below.
 
 ## Cleaning up the code for sharing (asked Dec 8, 2026)
 
-Worth it once the table stops changing: after plate 9, or after the strong step.
+Worth it once the table stops changing: after 0 is solved, or after the strong step.
 
 1. **First freeze the geometry:** a test that stores the volume, area and bounding box of the pin and the negative, for every size at every 5° and for some random parameter sets. The clean-up must give exactly the same. Then it needs no test print.
 2. **What makes it easier to read:**

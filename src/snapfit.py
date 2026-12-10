@@ -89,10 +89,15 @@ class SnapParams:
     # --- FIT
     preload: float = 0.2  # the arm stays bent this much when the joint is closed: pulls the pin in
     tooth_gap: float = 0.05  # between the tooth's nose and the neck, when closed
+    travel: float = 0.0  # at beta = 0: how far the arm moves from the closed joint until the head passes. The tooth
+    #   then sits this far below the head's edge, up on the slope under the head, and the pin keeps its groove. A short
+    #   arm springs back only about 0.2: bent further it stays bent, and the tooth stops pressing. 0 = the whole groove
+    travel90: float = 0.0  # the same at ±90, where the arms are longer. Between: a mix
     mouth_gap: float = 0.10  # around the pin's cone, in the front wall
     tip_gap: float = 0.3  # behind the pin's tip
     gap_side: float = 0.6  # from the arm to the side wall. The wall stops the arm before it stays bent
-    shaft_gap: float = 0.1  # around a dowel's shaft, in its bore. Where the bore gets a roof, up to 15 % more upwards
+    shaft_gap: float = 0.05  # around a dowel's shaft, in its bore. Where the bore gets a roof, up to 15 % more upwards.
+    #   0.1 let the dowel pivot (plate 8), 0.05 not when printed lying (plate 9)
 
     # --- PRINTING (heights: whole layers of 0.2). Too little air and the arms fuse with the case
     overhang: float = 30.0  # gamma: flattest slope that prints without support, from horizontal
@@ -129,6 +134,9 @@ class SnapParams:
         need(10 <= self.release_angle <= 90, f"release_angle {self.release_angle} must be between 10 and 90")
         need(self.click > 0.1, f"the tooth bites only {self.click:.2f}: make neck_d {self.neck_d} smaller or opening_d {self.opening_d} bigger")
         need(self.tooth_gap < self.groove_r, f"tooth_gap {self.tooth_gap} must be smaller than groove_r {self.groove_r}")
+        for name in ("travel", "travel90"):
+            t = getattr(self, name)
+            need(t == 0 or 0.1 < t <= self.click + 1e-9, f"{name} {t} must be 0 (the whole groove) or more than 0.1 and at most {self.click:.2f}, what the groove allows")
         need(self.head_fillet < self.head_r, f"head_fillet {self.head_fillet} is bigger than the head")
         need(self.head_l >= 0.05, f"head_l {self.head_l} must be at least 0.05")
         need(self.to_neck > self.groove_r, f"to_neck {self.to_neck} must be bigger than groove_r {self.groove_r}")
@@ -197,6 +205,16 @@ class SnapParams:
     def arm_length(self, beta: float) -> float:
         return self.arm_l * cos(radians(beta)) ** 2 + self.arm_l90 * sin(radians(beta)) ** 2
 
+    def at(self, beta: float) -> "SnapParams":
+        """The values a socket at beta is drawn with: travel and travel90 turned into its tooth_gap (where the tooth
+        sits on the slope under the head). The pin doesn't change. Calling it again changes nothing."""
+        if not (self.travel or self.travel90):
+            return self
+        whole = self.click
+        t0, t90 = self.travel or whole, self.travel90 or whole
+        t = t0 * cos(radians(beta)) ** 2 + t90 * sin(radians(beta)) ** 2
+        return replace(self, tooth_gap=round(self.tooth_gap + whole - t, 9), travel=0.0, travel90=0.0)
+
     @property
     def bridge(self) -> float:
         """The bridge's real width: bridge_w, but never wider than the arm, nor more than 0.5 narrower."""
@@ -246,11 +264,13 @@ class SnapParams:
 
 
 SIZES: dict[str, SnapParams] = {  # the table's rows. What was printed, and how it went: docs/test_prints.md
-    # neck_d: the head pushes the arm about 0.25 beyond its rest (S 0.20). More only stays bent: the tooth stops pressing
-    # groove_r: with that shallow groove, as long a tooth along the pin as before (plate 9)
-    "S": SnapParams(opening_d=3, neck_d=2.4, to_neck=1.0, tip_l=1.9, front_t=0.4, arm_h=1.2, arm_h90=1.5, arm_l=2.15, arm_l90=3.1, tooth_w=1.6, preload=0.15, gap_top=0.6, groove_r=0.5),  # arm_l: not deeper than the old S at 0
-    "M": SnapParams(opening_d=4, neck_d=3.3, to_neck=1.1, tip_l=2.0, front_t=0.4, groove_r=0.65, arm_l90=3.2),
-    "L": SnapParams(opening_d=6, neck_d=5.3, to_neck=1.1, tip_l=2.1, front_t=0.4, groove_r=0.65, arm_h=2.4, arm_h90=2.4, arm_l90=3.2, tooth_w=2.4),
+    # the pin: plate 8's groove, deep enough for the strong step and for the long arms at ±90
+    # travel: at 0 the short arm uses only 0.15 of it, or it stays bent and the pin turns freely (plate 10). At ±90
+    #   the whole groove: with less, the pin would first touch the tooth too low (0.60 failed, plate 7)
+    # arm_l: the tooth sits higher on the slope, so deeper: the arm is shorter, and the socket at 0 as deep as the old one
+    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=1.0, tip_l=1.9, front_t=0.4, arm_h=1.2, arm_h90=1.5, arm_l=2.09, arm_l90=3.1, tooth_w=1.6, preload=0.15, gap_top=0.6, travel=0.15),
+    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.1, tip_l=2.0, front_t=0.4, groove_r=0.55, arm_l=2.41, arm_l90=3.2, travel=0.15),
+    "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.1, tip_l=2.1, front_t=0.4, groove_r=0.55, arm_h=2.4, arm_h90=2.4, arm_l=2.41, arm_l90=3.2, tooth_w=2.4, travel=0.15),
 }
 
 
@@ -356,6 +376,7 @@ def _room(p: SnapParams, beta: float) -> SimpleNamespace:
     .plane is the plane the arms lie in. Local x: bending, y: towards the root, z: print-up. Origin: on
     the pin's axis, at the depth .arm_z. .h (half the arm's height), .floor and .ceiling count from there.
     """
+    p = p.at(beta)
     if s := p.shaft_l:  # a dowel: the snap's room, moved deeper
         m = _room(_snap(p), beta)
         plane = Plane(m.plane.origin + Vector(0, 0, s), x_dir=m.plane.x_dir, z_dir=m.plane.z_dir)
@@ -526,6 +547,7 @@ def _slot(p: SnapParams, beta: float) -> Part:
 
 def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
     """One side (x < 0): the .slot to cut away, and what stays in it: .arm, .tooth, .bridge and .rib (or None)."""
+    p = p.at(beta)
     if s := p.shaft_l:  # a dowel: the snap's, moved deeper
         parts = _arm_parts(_snap(p), beta)
         return SimpleNamespace(**{name: part and Pos(0, 0, s) * part for name, part in vars(parts).items()})
@@ -560,7 +582,7 @@ def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
 def _arm_h_needed(p: SnapParams, beta: float) -> float:
     """Opening up (beta > 0): the tooth's working face points down, and the slope that starts above the
     bridge must not reach it. Checked at both ends of the face."""
-    p = _snap(p)  # a dowel: the snap's own frame
+    p = _snap(p.at(beta))  # a dowel: the snap's own frame
     q, needed = p.profile(), 0.0
     for x, z in (q.arc_end, q.fillet_start):
         depth = (z - _room(p, beta).arm_z) * sin(radians(beta))  # how far below the arm's middle
@@ -577,6 +599,7 @@ def _first_touch(p: SnapParams, beta: float) -> float:
     """
     if beta <= 0:
         return inf
+    p = p.at(beta)
     if p.shaft_l:
         return _first_touch(_snap(p), beta)
     m, q = _room(p, beta), p.profile()
@@ -608,6 +631,7 @@ def _negative(p: SnapParams, beta: float) -> Part:
     """What to cut away: the pin's hole + 2 slots - (2 arms with their teeth, bridges and ribs)."""
     if not -90 <= beta <= 90:
         raise ValueError(f"snap fit: beta {beta} must be between -90 (opening down) and 90 (opening up)")
+    p = p.at(beta)
     if (needed := _arm_h_needed(p, beta)) > p.arm_height(beta) + 1e-6:
         raise ValueError(f"snap fit: the arm's height {p.arm_height(beta):.2f} (arm_h, arm_h90) must be at least {needed:.2f} at beta {beta:g}: the slope under the tooth cuts off the face that holds the pin")
     if (touch := _first_touch(p, beta)) < p.first_touch - 1e-6:
