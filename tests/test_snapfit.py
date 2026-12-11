@@ -12,7 +12,7 @@ import snapfit as sf
 import test_bodies as bodies
 from build123d import *
 from checks import check, estimate, flat_ceilings, hanging_edges, hanging_loop, islands, random_params
-from snapfit import SIZES, SnapDoublePin, SnapPin, SnapSocket, SnapSocketNegative, mate_location, snapfit
+from snapfit import SIDE_AIR, SIZES, SnapDoublePin, SnapPin, SnapSocket, SnapSocketNegative, mate_location, snapfit
 
 M = SIZES["M"]
 PARAMS = {f.name for f in fields(sf.SnapParams)}
@@ -110,22 +110,55 @@ def test_hole_is_closed_in_steps(size, beta):
 
 
 def test_pin_does_not_depend_on_the_arms():
-    assert SnapPin("M").volume == pytest.approx(SnapPin("M", arm_l=3, arm_t=1.2, preload=0, travel=0.2).volume, rel=1e-9)
+    assert SnapPin("M").volume == pytest.approx(SnapPin("M", arm_l=3, arm_t=1.2, preload=0, preload90=0.4, post=0.8).volume, rel=1e-9)
+
+
+@pytest.mark.parametrize("size", "SML")
+def test_strong_has_the_same_pin(size):
+    """Medium and strong (F) sockets take the same pins."""
+    pin_fields = [f.name for f in fields(sf.SnapParams)][: [f.name for f in fields(sf.SnapParams)].index("shaft_l") + 1]
+    assert all(getattr(SIZES[size], name) == getattr(SIZES[size + "F"], name) for name in pin_fields)
+    assert SnapPin(size + "F").volume == pytest.approx(SnapPin(size).volume, rel=1e-9)
+
+
+@pytest.mark.parametrize("beta, post", [(0, 0.8), (90, 0.8), (90, 0.4), pytest.param(0, 0.4, marks=pytest.mark.slow)]
+                         + [pytest.param(beta, post, marks=pytest.mark.slow) for beta in (-90, -45, 45) for post in (0.8, 0.4)])
+def test_post(beta, post):
+    """A post under the arm's end instead of the bridge to the wall (plate 12): the bridge ends on it, no rib."""
+    p = replace(SIZES["M"], post=post)
+    assert check(p, beta) == []
+    side = sf._arm_parts(p, beta)
+    assert side.rib is None and side.post.distance_to(side.bridge) < 1e-6
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_travel(size):
-    """At 0 the arm travels `travel` from the closed joint until the head passes, at ±90 the whole groove, between a
-    mix. The tooth only sits higher on the slope under the head: it still rests there with the arm bent by preload."""
+def test_preload_by_angle(size):
+    """preload at 0, preload90 at ±90, a mix between. The slot widens only where the arm bends further."""
     p = SIZES[size]
-    whole = replace(p, travel=0.0).click
-    for beta, travel in ((0, p.travel), (45, (p.travel + whole) / 2), (-45, (p.travel + whole) / 2), (90, whole), (-90, whole)):
+    for beta in (0, 30, 45, -45, 60, 90, -90):
+        mix = p.preload * cos(radians(beta)) ** 2 + p.preload90 * sin(radians(beta)) ** 2
+        q, e = p.at(beta), estimate(p, beta)
+        assert q.preload == pytest.approx(mix)
+        assert q.gap_side == pytest.approx(max(p.gap_side, p.click + mix + SIDE_AIR))
+        assert e["rest bend mm"] == pytest.approx(mix, abs=0.02)
+        assert e["max bend mm"] == pytest.approx(p.click + mix, abs=0.01)
+        assert q.at(beta) == q
+    assert replace(p, preload=0.2, preload90=0.2, gap_side=0.6).at(0) == replace(p, preload=0.2, preload90=0.2, gap_side=0.6)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_tooth_rests_on_the_steep_slope(size):
+    """What sorted plates 9 and 10 at 0: the tooth rests on the steep slope under the head, and the pin's layer
+    steps leave enough of the click. Higher up (plate 10: the arm travels 0.15 until the head passes) both got worse,
+    and so did the pins."""
+    p = SIZES[size]
+    for beta in (0, 45, 90):
         e = estimate(p, beta)
-        assert p.at(beta).click == pytest.approx(travel)
-        assert e["max bend mm"] == pytest.approx(travel + p.preload, abs=0.01)
-        assert e["rest bend mm"] == pytest.approx(p.preload, abs=0.02)
-        assert p.at(beta).at(beta) == p.at(beta)
-    assert replace(p, travel=0.0).at(0) == replace(p, travel=0.0)
+        assert e["contact at rest deg"] > 55
+        assert e["click left mm"] > 0.15
+    e = estimate(replace(p, tooth_gap=p.tooth_gap + p.click - 0.15))
+    assert e["contact at rest deg"] < 55
+    assert e["click left mm"] < 0.15
 
 
 @pytest.mark.parametrize(
@@ -134,15 +167,15 @@ def test_travel(size):
         (lambda: SnapPin("M", neck_d=4), "bites only"),
         (lambda: SnapSocket("M", 100), "between -90"),
         (lambda: SnapSocket("M", 90, gap_front=1.2), "doesn't fit behind the front wall"),
-        (lambda: SnapSocket("M", 90, neck_d=3.1, groove_r=0.55, to_neck=1.0, tip_l=1.6, arm_l90=2.5, first_touch=0.45), "first touches the tooth only 0.26"),  # plate 6's block 22 at 90
-        (lambda: SnapSocket("M", 90, to_neck=0.9), "first touches the tooth only 0.20"),
+        (lambda: SnapSocket("M", 90, neck_d=3.1, groove_r=0.55, to_neck=1.0, tip_l=1.6, arm_l90=2.5, preload90=0.2, first_touch=0.45), "first touches the tooth only 0.26"),  # plate 6's block 22 at 90
+        (lambda: SnapSocket("M", 90, to_neck=0.9), "first touches the tooth only 0.18"),
         (lambda: SnapPin("L", shaft_l=0.5), "shaft_l"),
         (lambda: SnapSocket("M", 0, arm_h=3.4), "too high"),
         (lambda: SnapPin("M", tip_l=0.5), "tip_l"),
-        (lambda: SnapPin("M", gap_side=0.4), "so far the arm bends"),
+        (lambda: SnapPin("M", gap_side=0.3), "gap_side 0.3 must be at least 0.4"),
         (lambda: SnapPin("M", rib=0.1), "rib"),
-        (lambda: SnapPin("M", travel=0.5), "travel 0.5 must be 0"),
-        (lambda: SnapPin("M", travel90=0.1), "travel90 0.1 must be 0"),
+        (lambda: SnapPin("M", preload90=-0.1), "must not be negative"),
+        (lambda: SnapPin("M", post=0.2), "post 0.2 must be 0"),
     ],
 )
 def test_errors_say_what_is_wrong(make, message):
@@ -234,7 +267,7 @@ def test_in_a_design():
     case -= place * SnapSocketNegative("M", beta)
     lid += place * SnapPin("M")
     assert len(case.solids()) == len(lid.solids()) == 1 and case.is_valid and lid.is_valid
-    assert 0 < (case & lid).volume < 0.6  # only the teeth touch the pin
+    assert 0 < (case & lid).volume < 0.8  # only the teeth touch the pin (0.70 with M's preload 0.25 at 90)
 
 
 def test_joint_and_builder_mode():

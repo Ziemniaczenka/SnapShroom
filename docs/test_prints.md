@@ -582,6 +582,8 @@ Socket depth at 0 / 45 / -45 / 90 / -90 (old Fusion: M and L 4.2 / – / – / 4
 | 51 (L, travel 0.11) | No force and no click at all, loose |
 | 52 (L, arms 3.2 long) | A nice medium click |
 
+Checked again afterwards (Dec 10): **49 is still fine after 30 clicks.** In 48 the pin turns; in 52 it turns slightly, against a bit more force.
+
 **What we learned**
 
 - **The higher tooth is worse, and the higher, the worse.** At 0, M: travel 0.20 light to medium, 0.15 very weak, 0.11 almost nothing. L: 0.20 very weak, 0.15 and 0.11 loose. The estimate had said the opposite. S at 45 was weak too, and there the tooth also sat a bit higher (travel 0.22 instead of 0.30). `travel` is out.
@@ -589,7 +591,7 @@ Socket depth at 0 / 45 / -45 / 90 / -90 (old Fusion: M and L 4.2 / – / – / 4
   - **The contact gets flatter near the head's edge.** The 60° slope under the head is short (M: 0.05 across). Above it, the tooth's round nose rolls over the head's round edge, and the contact flattens down to 0°. With the whole groove the tooth rests at the end of the 60° slope. With travel 0.20 it rests at 52°, with 0.15 at 48°, with 0.11 at 45°. The flatter the contact, the less pull it takes to push the arm aside (tan 60° = 1.7, tan 45° = 1.0), and the less the arm's press pulls the pin in. Plate 9's shallower groove did the same (47°): that's why 39 held less than 34.
   - **The pin's layer steps eat a small travel.** The pin is printed standing, so its head is made of 0.2 layers, each about the section at its middle. Near the head's edge the steps stand out on the slope, and the widest layer comes out a bit narrower than drawn. How much of the drawn travel is left (it depends on where the layers fall): whole groove 0.22–0.27, travel 0.20 0.10–0.19, 0.15 0.07–0.15, 0.11 0.05–0.12. With a few hundredths of printing error on top, 45 and 51 have no click left, and the pin is loose from its first push.
 - **More preload works** (49: strong). So the arm keeps much less of its first bend than the estimate says: 49 bends 0.70 at the first click (root strain 13.4 %, estimated), more than any other, and holds the most. The estimate's "stays bent" (everything beyond what springs back elastically) is far too pessimistic, so its numbers for "after the first click" don't count.
-- **Long arms press too** (48, 52: medium), but they cost depth (4.76 instead of 4.2). So the short arm at 0 does lose some of its press, only less than the estimate said, and more preload makes up for it.
+- **Long arms click nicely** (48, 52: medium), but the pin still turns in them, and they cost depth (4.76 instead of 4.2). Every arm at 0 loses part of its press, only much less than the estimate said, and more preload makes up for it: 49 still held after 30 clicks.
 - **Both measures against what was printed at 0** (the tooth's contact at rest, from the drawn pin; the click left with the layer steps):
 
   | Version at 0 | Contact at rest | Click left | Result |
@@ -604,6 +606,134 @@ Socket depth at 0 / 45 / -45 / 90 / -90 (old Fusion: M and L 4.2 / – / – / 4
 
   Within a size this sorts every version that changed where the tooth sits. It doesn't say why L at 0 is weaker than M with the same socket (36 against 34): more preload is the lever for that.
 - **The other angles stay good:** 90 okay or fine in every block and alone, ±45 and -90 too, except S at 45 (above).
+
+## Plate 11: blocks 53–55 with more preload at 0, other preloads at 0 side by side (results from Dec 10, 2026)
+
+One file in `out/`: `test_plate_53-59` (34 bodies, 141 × 98 mm). Print as it lies, without supports. Every bridge line under an arm is part of a longer wall path (checked in the sliced plate, OrcaSlicer, 0.2 mm).
+
+After plate 10 the user agreed to the proposal (49 was still fine after 30 clicks). New in the table, from plate 10:
+
+- **Plate 8's socket again.** The tooth rests on the steep slope under the head (`travel` is gone from the code), and the arms at 0 are 2.5 long (M, L) and 2.15 (S). The pins are the same as on plates 8 and 10: those fit too.
+- **New: more preload at 0, `preload90` at ±90.** `preload` is now the value at 0: M and L 0.3 (49 had 0.35), S 0.25. `preload90` is the value at ±90: the old 0.2 (S 0.15), with which 90 works. Between them a mix, as for the arm's length (M 0.25 at ±45).
+- **The slot widens by itself** where the arm bends further. It keeps 0.05 of air beyond the arm's furthest bend (`SIDE_AIR`), as every printed M and L had (49 too). M and L at 0 are 0.2 wider than on plate 8 (7.10, 9.10), at ±45 0.1 wider, at ±90 the same. S stays as it was: it had more air. `gap_side` is now the least air.
+- **The estimate shows two new values:** how steep the tooth rests on the pin, and how much of the click is left with the pin's layer steps. These two sorted plates 9 and 10. A test checks them for the table: at least 55° and 0.15.
+
+Estimated at 0 / 45 / 90. Every one rests at 60°, and the click left with the layer steps is 0.22 (M, L) or 0.16 (S):
+
+| | Preload | First push | Strain at the root |
+| --- | --- | --- | --- |
+| S | 0.25 / 0.20 / 0.15 | 12.7 / 8.9 / 6.1 N | 14.3 / 8.7 / 5.6 % |
+| M | 0.30 / 0.25 / 0.20 | 18.8 / 13.2 / 9.3 N | 12.5 / 8.9 / 6.4 % |
+| L | 0.30 / 0.25 / 0.20 | 21.4 / 15.0 / 10.6 N | 12.5 / 8.9 / 6.4 % |
+
+For comparison, at 0: plate 8's M 15.3 N and 10.6 %, 49 20.9 N and 13.4 %. S's arm at 0 is the shortest, so it's strained the most; with 0.15 it worked at 0 (35, 40).
+
+| Version | Preload at 0 | Width at 0 | Bodies |
+| --- | --- | --- | --- |
+| 53 (M) | 0.30, the table | 7.10 | block, and 0 once more alone |
+| 54 (S) | 0.25, the table | 5.90 | block, and 0 once more alone |
+| 55 (L) | 0.30, the table | 9.10 | block, and 0 once more alone |
+| 56 (M) | 0.25 | 7.00 | 0 alone, twice |
+| 57 (L) | 0.25 | 9.00 | 0 alone, twice |
+| 58 (L) | 0.35: L at 0 was always the weakest | 9.20 | 0 alone, twice |
+| 59 (S) | 0.20 | 5.90 | 0 alone, twice |
+
+Every socket alone has its own pin, all the same as the blocks'. References you have: 49 (M with 0.35, plate 10) and 34–36 (plate 8: 0.2, S 0.15).
+
+Socket depth at 0 / 45 / -45 / 90 / -90, the same as plate 8's (old Fusion: M and L 4.2 / – / – / 4.4 / 4.4, S 3.73 at 0):
+
+| | 0 | 45 | -45 | 90 | -90 |
+| --- | --- | --- | --- | --- | --- |
+| 53 (M) | 4.06 | 4.70 | 4.99 | 3.80 | 3.80 |
+| 54 (S) | 3.61 | 4.22 | 4.40 | 3.60 | 3.60 |
+| 55 (L) | 4.06 | 4.85 | 5.25 | 3.90 | 4.20 |
+
+At 90 the pin first touches the tooth 0.40 (M), 0.42 (S) and 0.41 (L) below the arm's upper edge, as on plate 8.
+
+**What to look at:**
+
+- 0, every socket, after 30 clicks or more: does the pin turn? Is the click strong, medium or light? Per size: the smallest preload that still holds without turning.
+- The force at 0 against 49 (0.35) and 34–36 (0.2).
+- L: does 58 (0.35) hold where 55 (0.30) and 57 (0.25) turn?
+- The blocks' ±45 (preload 0.25, S 0.20): as good as plate 8's?
+- The first push at 0 is heavier now: do the bridges still break cleanly?
+- 49 a day after its 30 clicks: still strong?
+
+| Body | Result (PETG) |
+| --- | --- |
+| Block 53 (M), 53 at 0 alone | 0 and -45 fine, medium. 45: one arm looks bad, but it works. **90 and -90 weaker, and at 90 the pin turns** |
+| Block 54 (S), 54 at 0 alone | All work, most of them medium. **The block's 0 gets weaker after more clicks**; the one alone at 0 stays fine |
+| Block 55 (L), 55 at 0 alone | All fine, medium. 0 and 45 turn slightly, but the force is nice: no change needed |
+| 56 (M, 0.25), twice | Both fine, a nice medium force |
+| 57 (L, 0.25), twice | Both fine, a nice medium force |
+| 58 (L, 0.35), twice | Both fine, **a nice high force** |
+| 59 (S, 0.20), twice | Medium. After many clicks one of them gets weaker |
+
+**What we learned**
+
+- **0 works now in M and L.** With 0.25 or 0.30 of preload at 0, every M and L socket holds with a medium force (53, 55, 56, 57), with 0.35 a strong one (49, 58). So at 0 the preload sets the strength. A small step does a lot, as if about 0.2 of every preload gets lost: what's left of 0.35 is half again as much as what's left of 0.30.
+- **S at 0 needs more.** 0.20 and 0.25 start medium, but one of each got weaker after many clicks (59, 54's block). S's arm at 0 is the shortest (2.15), and the most strained.
+- **M at ±90 got weaker, and at 90 the pin turns** (53). That's plate 8's socket at 90 (preload 0.2), which worked great on plates 8 and 9. It's the first time anyone looked for turning at 90. Maybe 90 loses part of its preload too, only less than 0.
+- **±45 with the mix work** (0.25, S 0.20). One arm at 45 in 53 looks bad but works: a printing defect of that body.
+- **The user's next steps** (Dec 10): release candidates of the three sizes in two strengths, and the post under the arm instead of the bridge (the user's idea). If the candidates pass: PLA, and more angles (60, 75). If those pass: the clean-up and release 1.0. H, the double pin and the dowel come in later releases.
+
+## Plate 12: the release candidates 60–65, the post 66 and 67 (built Dec 10, 2026, not printed yet)
+
+Two files in `out/`: `test_plate_60-67` (35 bodies, 129 × 97 mm) and `test_plate_61-67_windows` (3 windows). Print as they lie, without supports. Checked in the sliced plate (OrcaSlicer, 0.2 mm): every bridge line under an arm is part of a longer wall path. The posts print three layers from the slot's floor up to the arm: 0.8 as a small closed loop, 0.4 as one short line (0.38 wide, 0.4 long).
+
+The release candidates are the table as it is now. Medium is S, M and L; strong is new: SF, MF and LF (F for "firm"). Strong and medium take the same pins, so a pin from 60 fits 63, 61's fits 64, 62's fits 65. New, from plate 11:
+
+- **Medium:**
+  - S: preload 0.30 at 0 (0.25 and 0.20 got weaker after many clicks: 54's block, 59). Its arms at 0 are 1.5 tall (were 1.2), as at ±90: more force for the same strain. And 0.1 longer (2.25): the socket is now as deep as the old Fusion one at 0 (3.71, Fusion 3.73).
+  - M: preload 0.25 at ±90 (was 0.2): 53 got weaker there, and the pin turned at 90.
+  - L: as 55 (all fine).
+- **Strong:** 0.35 at 0, as 49 and 58 (strong after 30 clicks). At ±90 more preload (M and L 0.3, S 0.2) and taller arms: M and L 2.6 (26 on plate 6 had that and worked at 90), S 1.8. At ±45 the mix of both. Not thicker arms: those strain their root more (38 on plate 8 felt only medium).
+- **`post`, the user's idea:** instead of the bridge across to the wall, a post under the arm's free end carries the arm's first layer. It stands on the slot's floor and is 0.8 long along the arm. The bridge then only runs from the arm's root to its free end, and no rib at ±90 (the post stands there). The first push shears the arm off the post's top. `post=0.8` is as wide as the arm (two lines), `post=0.4` only under its inner line, which the arm bends away from. `post=0` is the bridge, as before.
+
+Estimated at 0 / 45 / 90. Every one rests at 60° on the pin, and the click left with the layer steps is 0.22 (S 0.16), as on plate 11:
+
+| | Preload | First push | Strain at the root |
+| --- | --- | --- | --- |
+| S (60) | 0.30 / 0.225 / 0.15 | 16.5 / 10.1 / 6.1 N | 14.2 / 8.8 / 5.6 % |
+| M (61) | 0.30 / 0.275 / 0.25 | 18.8 / 13.9 / 10.3 N | 12.5 / 9.2 / 7.0 % |
+| L (62) | 0.30 / 0.25 / 0.20 | 21.4 / 15.0 / 10.6 N | 12.5 / 8.9 / 6.4 % |
+| SF (63) | 0.35 / 0.275 / 0.20 | 18.5 / 12.4 / 8.3 N | 15.4 / 9.6 / 6.2 % |
+| MF (64) | 0.35 / 0.325 / 0.30 | 20.9 / 17.7 / 14.9 N | 13.4 / 10.0 / 7.6 % |
+| LF (65) | 0.35 / 0.325 / 0.30 | 23.6 / 18.2 / 14.1 N | 13.4 / 10.0 / 7.6 % |
+
+For comparison: plate 11's S at 0 12.7 N, 49 (M with 0.35) 20.9 N. The first push at 90 broke things on plate 7 (20 N, with shorter arms); MF and LF stay below 15.
+
+| Version | What | Bodies |
+| --- | --- | --- |
+| 60 (S) | medium | block and 3 pins |
+| 61 (M) | medium | block and 3 pins; a window at 90 |
+| 62 (L) | medium | block and 3 pins |
+| 63 (SF) | strong | block and 3 pins (60's pin) |
+| 64 (MF) | strong | block and 3 pins (61's pin); 90 alone, twice more |
+| 65 (LF) | strong | block and 3 pins (62's pin); 90 alone once more |
+| 66 (M) | post 0.8, as wide as the arm | 0 and 90, each with a pin; a window at 90 |
+| 67 (M) | post 0.4, under the arm's inner line | 0 and 90, each with a pin; a window at 90 |
+
+Socket depth at 0 / 45 / -45 / 90 / -90, and the width at 0 (old Fusion: M and L 4.2 / – / – / 4.4 / 4.4, S 3.73 at 0):
+
+| | 0 | 45 | -45 | 90 | -90 | Width at 0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 60 (S) | 3.71 | 4.30 | 4.52 | 3.60 | 3.60 | 6.00 |
+| 61 (M) | 4.06 | 4.70 | 4.99 | 3.80 | 3.80 | 7.10 |
+| 62 (L) | 4.06 | 4.85 | 5.25 | 3.90 | 4.20 | 9.10 |
+| 63 (SF) | 3.71 | 4.36 | 4.61 | 3.60 | 3.60 | 6.10 |
+| 64 (MF) | 4.06 | 4.81 | 5.25 | 4.00 | 4.40 | 7.20 |
+| 65 (LF) | 4.06 | 4.89 | 5.39 | 4.00 | 4.40 | 9.20 |
+
+At 90 the pin first touches the tooth 0.38–0.42 below the arm's upper edge, as before.
+
+**What to look at:**
+
+- Every block, every angle, after 30 clicks or more: medium or strong? Does the pin turn? Does it get weaker?
+- S (60, 63): does 0 hold now, also after many clicks?
+- M at ±90 (61): better than 53?
+- Strong against medium: a clear step at every angle? The strong first push at 90 (64, 65, and the two 64 alone): do the bridges break cleanly, does an arm turn aside or break?
+- The post (66, 67) against the bridge (61 at 0 and 90): is the first push easier? Does the arm come off the post cleanly, and does it drag over the post's broken top on later clicks (a scratching feel, or a weaker click)? The windows show the post at 90 from the side (61 the bridge, 66 and 67 the posts).
 
 ## Old Fusion 360 version
 

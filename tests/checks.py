@@ -14,7 +14,7 @@ pytest runs them (test_snapfit.py). By hand, to try values: the last cell, or `p
 import importlib
 import random
 from dataclasses import replace
-from math import cos, radians, sin, tan
+from math import atan, cos, degrees, radians, sin, tan
 
 import numpy as np
 import snapfit as sf
@@ -90,10 +90,12 @@ def hanging_loop(p: SnapParams, beta: float) -> float:
 
 def broken_bridge(p: SnapParams, beta: float) -> bool:
     """Is there a gap anywhere between the arm's root and the wall at its free end, in the arm's first layer?
-    Looks along the bridge at three heights: near ±45 the front wall's face is slanted."""
+    Looks along the bridge at three heights: near ±45 the front wall's face is slanted. With a post: up to the arm's end."""
     m = sf._room(p, beta)
     socket, x = m.plane.location.inverse() * SnapSocket(p, beta), sum(m.bridge_x) / 2
     y0 = max(m.y0, (p.shaft_l + p.front_t - m.arm_z - m.h * sin(radians(beta))) / max(cos(radians(beta)), 1e-9))  # the slot's end, or the front wall
+    if p.post:
+        y0 = -p.tooth_w / 2 + 0.2
     for part in (0.1, 0.5, 0.9):
         line = socket & sf._box((x - 0.01, x + 0.01), (y0 - 0.2, m.y1 + 0.2), (-m.h + part * p.bridge_t - 0.005, -m.h + part * p.bridge_t + 0.005))
         if len(line.solids()) != 1 or line.bounding_box().size.Y < m.y1 - y0 + 0.2:
@@ -142,6 +144,10 @@ def check(p: SnapParams, beta: float) -> list[str]:
         problems.append(f"rib: only {d:.3f} to the arm, {p.rib:.3f} planned")
     if broken_bridge(p, beta):
         problems.append("the bridge doesn't reach from the arm to the wall")
+    if side.post:  # the post is all there, from the slot's floor up to the arm
+        inside = side.post & side.slot
+        if not inside.solids() or abs((socket & inside).volume - inside.volume) > 0.02 * inside.volume:
+            problems.append("post: not all there")
 
     for length, off, angle in hanging_edges(p, beta):
         if off > 0.02 or min(angle, 180 - angle) > 1:
@@ -215,6 +221,13 @@ def estimate(p: SnapParams, beta: float = 0, modulus: float = 2000.0, limit: flo
     of the pin: how far is the arm pushed out, and how steep is the contact there?
     "first": a new joint. "later": the arm stays bent a bit after the first click and works in what's left.
     A 3D calculation of 4 sockets gave the same stiffness (within about 20 %). Wear and printing errors are not in it.
+    "stays bent" and "later" are far too pessimistic: 49 on plate 10 bent 0.70 and held the most.
+
+    What sorted the printed versions at 0 (plates 9 and 10), within a size:
+    "contact at rest": how steep the tooth sits on the pin, from its axis. Steep (60°) holds; on the head's round
+        edge it's flatter, and the pin turns and pulls out easily.
+    "click left": what's left of the click with the pin's layer steps (printed standing, each layer about the
+        section at its middle), wherever the layers fall. Below about 0.15 the click got weak or went (travel).
     """
     p = p.at(beta)
     q, step = p.profile(), 0.001
@@ -244,6 +257,12 @@ def estimate(p: SnapParams, beta: float = 0, modulus: float = 2000.0, limit: flo
     moves = range(0, int((q.z_tip - p.tooth_z + 1) / step), 5)
     x = np.array([max(0.0, float((np.append(pin[m:], np.zeros(m)) - tooth).max())) for m in moves])
     slope = np.gradient(x, 5 * step)
+
+    def click_left(phase: float) -> float:
+        stepped = np.interp(np.round((z - phase) / sf.LAYER) * sf.LAYER + phase, z, pin)
+        bend = np.array([max(0.0, float((np.append(stepped[m:], np.zeros(m)) - tooth).max())) for m in moves])
+        return float(bend.max() - bend[0])
+
     stiffness = modulus * p.arm_height(beta) * p.arm_t**3 / (4 * p.arm_length(beta) ** 3)
     most = float(bending(x.max(), p, beta, modulus, limit))
     stays = float(x.max()) - most / stiffness  # bent after the first click
@@ -252,6 +271,8 @@ def estimate(p: SnapParams, beta: float = 0, modulus: float = 2000.0, limit: flo
     return {
         "stiffness N/mm": stiffness,
         "rest bend mm": float(x[0]),
+        "contact at rest deg": degrees(atan((x[4] - x[0]) / (4 * 5 * step))),
+        "click left mm": min(click_left(phase) for phase in (0.0, 0.05, 0.1, 0.15)),
         "max bend mm": float(x.max()),
         "stays bent mm": stays,
         "first push in N": axial(bending(x, p, beta, modulus, limit), -slope),
@@ -278,7 +299,7 @@ def random_params(rng: random.Random) -> SnapParams:
                 base, opening_d=scale("opening_d"), neck_d=scale("neck_d"), to_neck=scale("to_neck", 0.9, 1.6), tip_l=scale("tip_l"), lead_in=scale("lead_in", 0.6, 2),
                 front_t=scale("front_t"), groove_r=scale("groove_r", 0.6, 1.5), release_angle=rng.uniform(30, 90), head_fillet=scale("head_fillet", 0.3, 2),
                 arm_t=scale("arm_t"), arm_h=scale("arm_h"), arm_h90=scale("arm_h90"), arm_l=scale("arm_l"), arm_l90=scale("arm_l90", 0.75, 1.5), tooth_w=scale("tooth_w"),
-                root_fillet=scale("root_fillet", 0.3, 2), preload=scale("preload", 0, 1.5), gap_top=scale("gap_top", 0.6, 1.2),
+                root_fillet=scale("root_fillet", 0.3, 2), preload=scale("preload", 0, 1.5), preload90=scale("preload90", 0, 1.5), gap_top=scale("gap_top", 0.6, 1.2),
                 gap_bottom=scale("gap_bottom", 0.6, 1.2), gap_front=scale("gap_front", 0.7, 1.3), gap_front_down=scale("gap_front_down", 0.7, 1.3), gap_side=scale("gap_side", 0.7, 1.5),
                 bridge_w=scale("bridge_w", 0.5, 1.2), beam=rng.choice([0, 0.5]), rib=rng.choice([0, 0.2]), overhang=rng.uniform(20, 50),
             )  # fmt: skip

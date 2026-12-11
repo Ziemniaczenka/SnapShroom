@@ -17,13 +17,14 @@ case -= place * SnapSocketNegative("M", beta=beta)
 lid += place * SnapPin("M")
 ```
 
-**Status:** S, M and L work at 0, ±45 and ±90 (PETG). 90, the hard one, worked 27 times in 28 since the gentler first push of plate 8. At 0 the arms stop pressing after the first click: the pin can turn, and it holds less there. Plate 10 points to the fix: more preload at 0 (one socket, a strong click). Its other idea, a tooth higher on the head's slope at 0 (`travel`, still in the table), made 0 worse. Plate 11 is proposed: plate 8's socket again, with more preload at 0 only. The dowel, which carries bending, works: with a closer bore (`shaft_gap=0.05`) and taller arms, the one printed lying doesn't pivot (plate 9). See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
+**Status:** S, M and L work at 0, ±45 and ±90 (PETG). 90, the hard one, worked 27 times in 28 since the gentler first push of plate 8. 0 works since plate 11: there the arms press harder (`preload`), and M and L held with a medium force, with a little more a strong one. The table now has release candidates in two strengths, medium and strong (`"SF"`, `"MF"`, `"LF"`), with the same pins: test plate 12, not printed yet. Beside them an experiment: a post under the arm instead of the bridge (`post`). The dowel, which carries bending, works: with a closer bore (`shaft_gap=0.05`) and taller arms, the one printed lying doesn't pivot (plate 9). See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
 
 ## How it works
 
 - **The arms always lie flat when printing,** so they bend within the layers. Only the opening and the teeth turn with `beta`, the printing angle: 90 = opening up, 0 = sideways, -90 = on the build plate.
 - **The teeth rest on the slope under the pin's head,** where it's steep (60°), and press a little. That pulls the pin in. Higher up, on the head's round edge, the contact is flatter and holds less (plates 9 and 10).
-- **Each arm is built on a bridge,** two lines wide, from its root to the wall. The bridges should break the first time you put the pin in.
+- **The arms press harder at 0** (`preload`, and `preload90` at ±90). There the arm is short and loses part of its press after the first click. Where it bends further, its slot gets wider by itself.
+- **Each arm is built on a bridge,** two lines wide, from its root to the wall. The bridges should break the first time you put the pin in. An experiment (plate 12): `post=0.8` ends the bridge at the arm's free end and puts a post under it instead.
 - **The side wall stops the arm** just behind its furthest position, so it can't be bent too far.
 - **The ceiling over the arms starts with straight bridges.** Curved lines in the air sag, and then the arms stick to the ceiling. There are 3–5 layers of air as well.
 - **The pin is the same for every `beta`.** Printed standing, or lying with a flat side cut on it, it held about the same (plate 5).
@@ -42,7 +43,7 @@ lid += place * SnapPin("M")
 
 All bodies have the same origin (the pin's axis on the face where the parts touch) and a joint there, `"mate"`.
 
-Sizes `"S"`, `"M"` and `"L"` have an opening of 3, 4 and 6 mm. Any value can be changed: `SnapPin("M", neck_d=3.1)`. The table and what each value does are at the top of [src/snapfit.py](src/snapfit.py). Give the pin and the socket the same changes.
+Sizes `"S"`, `"M"` and `"L"` have an opening of 3, 4 and 6 mm, with a medium click. `"SF"`, `"MF"` and `"LF"` click stronger (release candidates, not printed yet); they take the same pin as S, M and L. Any value can be changed: `SnapPin("M", neck_d=3.1)`. The table and what each value does are at the top of [src/snapfit.py](src/snapfit.py). Give the pin and the socket the same changes.
 
 ## Install
 

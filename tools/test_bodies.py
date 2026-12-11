@@ -77,8 +77,9 @@ def _windows(p: SnapParams, beta: float) -> list[Part]:
     x = m.edge + 0.5 if m.edge < p.at(beta).nose_r else m.slot_in  # near 0 the hole is closed by then: leave its ceiling something to lie on
     z = (-99, 0.1 - m.floor) if beta > 0 else (m.ceiling - 0.1, 99)
     shaft = m.plane * snapfit._box((x, m.slot_x), (m.y0, m.y1), z) & Pos(0, 0, p.shaft_l + p.front_t) * Box(99, 99, 99, align=(Align.CENTER, Align.CENTER, Align.MIN))
-    if m.rib and beta > 0:  # the rib stands on the bed
-        shaft -= m.plane * snapfit._box((-99, 99), (-p.tooth_w / 2, 0.5 - p.tooth_w / 2), (-99, 99))
+    if (m.rib or p.post) and beta > 0:  # the rib or the post stands on the bed
+        stand = snapfit.POST_L if p.post else 0.5
+        shaft -= m.plane * snapfit._box((-99, 99), (-p.tooth_w / 2, stand - p.tooth_w / 2), (-99, 99))
     return [shaft, mirror(shaft, Plane.YZ)]
 
 
@@ -363,24 +364,26 @@ STRONG_L0 = dict(arm_h=3.8, arm_t=1.0)  # the strong step for L at 0: taller arm
 WINDOW = dict(window=True)  # no pins: use the pins of the same version
 ALONE = dict(pin=False)  # the socket alone: use a pin of the same version
 DOWEL = dict(shaft_l=6.0, double=True, tilt=(90, 0))  # two sockets, a double dowel lying, one standing
-WHOLE = dict(travel=0.0)  # the tooth in the groove's bottom, as on plate 8 (34, 36): the arm travels 0.35 (S 0.30)
+POST = dict(post=0.8)  # a post under the arm's end instead of the bridge to the wall, as wide as the arm (two lines)
+POST_IN = dict(post=0.4)  # ... under its inner line only: the arm bends away from it
 TESTS: list[tuple[str, str, float | None, dict]] = [  # beta None: a block with all five
-    ("43", "M", None, {}),  # the table: plate 8's pin. At 0 the arm travels only 0.15, the tooth sits higher on the head's slope
-    ("44", "S", None, {}),
-    ("45", "L", None, {}),
-    ("43", "M", 0, {}),  # 0 once more, each with its own pin
-    ("45", "L", 0, {}),
-    # 0: how far should the arm travel, and why does it stop pressing? Every pin is the block's. arm_l: as deep as the old one
-    ("46", "M", 0, dict(travel=0.2, arm_l=2.46)),
-    ("47", "M", 0, dict(travel=0.11, arm_l=2.36)),
-    ("48", "M", 0, WHOLE | dict(arm_l=3.2)),  # plate 8's socket with arms as long as at 90, too deep (only a test): the strain?
-    ("49", "M", 0, WHOLE | dict(arm_l=2.5, preload=0.35, gap_side=0.75)),  # plate 8's socket, more preload: the estimate says it only stays bent
-    ("50", "L", 0, dict(travel=0.2, arm_l=2.46)),
-    ("51", "L", 0, dict(travel=0.11, arm_l=2.36)),
-    ("52", "L", 0, WHOLE | dict(arm_l=3.2)),
-    # 45 sits higher too (travel 0.25), 90 is plate 8's
-    ("44", "S", 45, ALONE),
-    *[("43", "M", 90, ALONE)] * 2,
+    # release candidates: the table, medium and strong (F). Strong and medium have the same pins
+    ("60", "S", None, {}),
+    ("61", "M", None, {}),
+    ("62", "L", None, {}),
+    ("63", "SF", None, {}),
+    ("64", "MF", None, {}),
+    ("65", "LF", None, {}),
+    *[("64", "MF", 90, ALONE)] * 2,  # strong at 90: taller arms and more preload, so the first push is harder
+    ("65", "LF", 90, ALONE),
+    # the post instead of the bridge (the user's idea): M at 0 and at 90, next to the bridge (61)
+    ("66", "M", 0, POST),
+    ("66", "M", 90, POST),
+    ("67", "M", 0, POST_IN),
+    ("67", "M", 90, POST_IN),
+    ("66", "M", 90, POST | WINDOW),
+    ("67", "M", 90, POST_IN | WINDOW),
+    ("61", "M", 90, WINDOW),  # the bridge, to compare
 ]
 
 def test_plate(tests: list[tuple[str, str, float | None, dict]] = TESTS, width: float = 150) -> Compound:
@@ -405,7 +408,7 @@ def plates(tests: list[tuple[str, str, float | None, dict]] = TESTS) -> dict[str
     for window in (False, True):
         if rows := [test for test in tests if bool(test[3].get("window")) == window]:
             versions = list(dict.fromkeys(test[0] for test in rows))
-            name = f"{versions[0]}-{versions[-1]}" if versions[0][:1].isdigit() and len(versions) > 1 else "".join(versions)
+            name = f"{min(versions)}-{max(versions)}" if versions[0][:1].isdigit() and len(versions) > 1 else "".join(versions)
             found["test_plate_" + name + ("_windows" if window else "")] = test_plate(rows)
     return found
 

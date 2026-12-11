@@ -49,6 +49,8 @@ from build123d import *
 LAYER = 0.2  # the printing layers the socket is made for. Thinner ones work too
 SHAFT_CHAMFER = 0.5  # a dowel's root: a 45° chamfer, stronger than a corner. Its bore's mouth: 0.1 wider
 DOWEL_FLAT = 0.3  # a dowel printed lying (SnapDoublePin): its flat side, so deep. The bore still holds it all around
+SIDE_AIR = 0.05  # the side wall stays at least this far beyond the arm's furthest bend: every printed M and L had it
+POST_L = 0.8  # a post under the arm (post > 0): so long along the arm, from its free end
 
 # %% The table: columns (dataclass) and rows (SIZES)
 @dataclass(frozen=True)
@@ -87,15 +89,16 @@ class SnapParams:
     root_fillet: float = 0.3
 
     # --- FIT
-    preload: float = 0.2  # the arm stays bent this much when the joint is closed: pulls the pin in
-    tooth_gap: float = 0.05  # between the tooth's nose and the neck, when closed
-    travel: float = 0.0  # at beta = 0: how far the arm moves from the closed joint until the head passes. The tooth
-    #   then sits this far below the head's edge, up on the slope under the head, and the pin keeps its groove. A short
-    #   arm springs back only about 0.2: bent further it stays bent, and the tooth stops pressing. 0 = the whole groove
-    travel90: float = 0.0  # the same at ±90, where the arms are longer. Between: a mix
+    preload: float = 0.3  # at beta = 0: the arm stays bent this much when the joint is closed, and presses the pin in.
+    #   The short arm at 0 loses part of it after the first click: with 0.2 the pin turned, with 0.35 it held strongly
+    preload90: float = 0.2  # the same at ±90, where the arm is longer and keeps it. More makes the first push harder,
+    #   and the first push is what breaks things at 90. Between: a mix
+    tooth_gap: float = 0.05  # between the tooth's nose and the neck, when closed: the tooth rests on the steep slope under
+    #   the head. More puts it higher, on the head's round edge: a flatter contact that holds less (plate 10)
     mouth_gap: float = 0.10  # around the pin's cone, in the front wall
     tip_gap: float = 0.3  # behind the pin's tip
-    gap_side: float = 0.6  # from the arm to the side wall. The wall stops the arm before it stays bent
+    gap_side: float = 0.6  # least air from the arm to the side wall. Where the arm bends further (more preload), the
+    #   slot gets wider by itself: SIDE_AIR beyond the furthest bend. The wall stops the arm before it stays bent
     shaft_gap: float = 0.05  # around a dowel's shaft, in its bore. Where the bore gets a roof, up to 15 % more upwards.
     #   0.1 let the dowel pivot (plate 8), 0.05 not when printed lying (plate 9)
 
@@ -119,6 +122,9 @@ class SnapParams:
     #   top of it, across the arms. Everywhere else, or with 0: the ceiling is laid along the arms
     rib: float = 0.4  # only near ±90 (from ±60): a rib under the arm's free end, this far below it, so the pin can't
     #   push the arm down. 0.4 = two layers of air: one layer can fuse. 0 = no rib
+    post: float = 0.0  # instead of the bridge across to the wall: a post under the arm's free end, this wide, under its
+    #   inner edge (the arm bends away from it). The bridge ends at the arm's end, and the first push shears the arm off
+    #   the post's top. Then no rib. 0 = the bridge (since plate 2). An experiment, the user's idea (plate 12)
     first_touch: float = 0.25  # opening up (beta > 0): the pin's head must first touch the tooth at least this far below
     #   the arm's upper edge. Closer to the arm's last layers, the arm turns aside or its teeth get squashed
     first_touch_max: float = 0.55  # ... and from 80 on a warning beyond this: 0.60 failed at 90 (plate 7). Towards 0 the
@@ -134,9 +140,7 @@ class SnapParams:
         need(10 <= self.release_angle <= 90, f"release_angle {self.release_angle} must be between 10 and 90")
         need(self.click > 0.1, f"the tooth bites only {self.click:.2f}: make neck_d {self.neck_d} smaller or opening_d {self.opening_d} bigger")
         need(self.tooth_gap < self.groove_r, f"tooth_gap {self.tooth_gap} must be smaller than groove_r {self.groove_r}")
-        for name in ("travel", "travel90"):
-            t = getattr(self, name)
-            need(t == 0 or 0.1 < t <= self.click + 1e-9, f"{name} {t} must be 0 (the whole groove) or more than 0.1 and at most {self.click:.2f}, what the groove allows")
+        need(min(self.preload, self.preload90) >= 0, f"preload {self.preload} and preload90 {self.preload90} must not be negative")
         need(self.head_fillet < self.head_r, f"head_fillet {self.head_fillet} is bigger than the head")
         need(self.head_l >= 0.05, f"head_l {self.head_l} must be at least 0.05")
         need(self.to_neck > self.groove_r, f"to_neck {self.to_neck} must be bigger than groove_r {self.groove_r}")
@@ -145,14 +149,16 @@ class SnapParams:
             need(self.arm_h / 2 + gap < 0.93 * self.opening_d / 2, f"arm_h {self.arm_h} with {name} {gap} is too high for opening_d {self.opening_d}")
         for name in ("gap_front", "gap_front_down"):
             need(getattr(self, name) > 0.3, f"{name} {getattr(self, name)} is too small: the arms would fuse with the front wall")
-        need(self.gap_side >= max(self.bite, 0.4), f"gap_side {self.gap_side} must be at least {max(self.bite, 0.4):.2f}: so far the arm bends, and closer than 0.4 it fuses with the wall")
+        need(self.gap_side >= 0.4, f"gap_side {self.gap_side} must be at least 0.4: closer, the arm fuses with the wall")
         need(self.bridge_w >= 0.3, f"bridge_w {self.bridge_w} must be at least 0.3")
         need(self.rib == 0 or LAYER <= self.rib < min(self.gap_bottom, self.gap_front_down), f"rib {self.rib} must be 0 or from {LAYER} to less than the air under the arm")
+        need(self.post == 0 or 0.3 <= self.post <= self.bridge + 1e-9, f"post {self.post} must be 0 (the bridge) or from 0.3 to the bridge's width {self.bridge:.2f}")
         need(self.tooth_w / 2 + self.gap_xy < self.opening_d / 2, f"tooth_w {self.tooth_w} is too wide for opening_d {self.opening_d}")
         for name in ("arm_l", "arm_l90"):
             need(getattr(self, name) > self.tooth_w / 2 + self.root_fillet, f"{name} {getattr(self, name)} is shorter than the tooth")
             need(getattr(self, name) > self.arm_t, f"{name} {getattr(self, name)} must be longer than arm_t {self.arm_t}")
-        need(self.lead_in > self.bite + 0.1, f"lead_in {self.lead_in} is too narrow: the arms would land on the tip's flat end")
+        most = self.click + max(self.preload, self.preload90)
+        need(self.lead_in > most + 0.1, f"lead_in {self.lead_in} is too narrow: the arms would land on the tip's flat end")
         z_dome = self.profile().z_dome
         need(self.neck_z + self.tip_l > z_dome + 0.2, f"tip_l {self.tip_l} must be bigger than {z_dome + 0.2 - self.neck_z:.2f}")
         need(self.shaft_l == 0 or self.shaft_l >= 2 * SHAFT_CHAMFER, f"shaft_l {self.shaft_l} must be 0 (no dowel) or at least {2 * SHAFT_CHAMFER}")
@@ -196,7 +202,7 @@ class SnapParams:
 
     @property
     def bite(self) -> float:
-        """How far the arm bends in all when the head passes."""
+        """How far the arm bends in all when the head passes. At beta: at(beta).bite"""
         return self.click + self.preload
 
     def arm_height(self, beta: float) -> float:
@@ -206,14 +212,14 @@ class SnapParams:
         return self.arm_l * cos(radians(beta)) ** 2 + self.arm_l90 * sin(radians(beta)) ** 2
 
     def at(self, beta: float) -> "SnapParams":
-        """The values a socket at beta is drawn with: travel and travel90 turned into its tooth_gap (where the tooth
-        sits on the slope under the head). The pin doesn't change. Calling it again changes nothing."""
-        if not (self.travel or self.travel90):
+        """The values a socket at beta is drawn with: preload and preload90 mixed, and the slot as wide as the arm's
+        bend needs there. The pin doesn't change. Calling it again changes nothing."""
+        c = cos(radians(beta)) ** 2
+        preload = round(self.preload * c + self.preload90 * (1 - c), 9)
+        gap = max(self.gap_side, round(self.click + preload + SIDE_AIR, 9))
+        if preload == self.preload == self.preload90 and gap == self.gap_side:
             return self
-        whole = self.click
-        t0, t90 = self.travel or whole, self.travel90 or whole
-        t = t0 * cos(radians(beta)) ** 2 + t90 * sin(radians(beta)) ** 2
-        return replace(self, tooth_gap=round(self.tooth_gap + whole - t, 9), travel=0.0, travel90=0.0)
+        return replace(self, preload=preload, preload90=preload, gap_side=gap)
 
     @property
     def bridge(self) -> float:
@@ -265,12 +271,19 @@ class SnapParams:
 
 SIZES: dict[str, SnapParams] = {  # the table's rows. What was printed, and how it went: docs/test_prints.md
     # the pin: plate 8's groove, deep enough for the strong step and for the long arms at ±90
-    # travel: at 0 the short arm uses only 0.15 of it, or it stays bent and the pin turns freely (plate 10). At ±90
-    #   the whole groove: with less, the pin would first touch the tooth too low (0.60 failed, plate 7)
-    # arm_l: the tooth sits higher on the slope, so deeper: the arm is shorter, and the socket at 0 as deep as the old one
-    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=1.0, tip_l=1.9, front_t=0.4, arm_h=1.2, arm_h90=1.5, arm_l=2.09, arm_l90=3.1, tooth_w=1.6, preload=0.15, gap_top=0.6, travel=0.15),
-    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.1, tip_l=2.0, front_t=0.4, groove_r=0.55, arm_l=2.41, arm_l90=3.2, travel=0.15),
-    "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.1, tip_l=2.1, front_t=0.4, groove_r=0.55, arm_h=2.4, arm_h90=2.4, arm_l=2.41, arm_l90=3.2, tooth_w=2.4, travel=0.15),
+    # preload: more at 0, where the short arm loses part of it (plates 10 and 11). At ±90 what works there since plate 8,
+    #   M a bit more (53 got weaker at 90). S at 0: also taller and a bit longer arms (54 and 59 got weaker after many clicks)
+    "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=1.0, tip_l=1.9, front_t=0.4, arm_h=1.5, arm_h90=1.5, arm_l=2.25, arm_l90=3.1, tooth_w=1.6, preload=0.3, preload90=0.15, gap_top=0.6),
+    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.1, tip_l=2.0, front_t=0.4, groove_r=0.55, arm_l90=3.2, preload90=0.25),
+    "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.1, tip_l=2.1, front_t=0.4, groove_r=0.55, arm_h=2.4, arm_h90=2.4, arm_l90=3.2, tooth_w=2.4),
+}
+# the strong step: F ("firm") after the size, the same pins. At 0 more preload (49 and 58 held strongly with 0.35, plate 11).
+#   At ±90 more preload and taller arms: M and L up to the old Fusion socket's depth (4.4 at -90), S's depth there comes
+#   from the hole. Strong from taller arms, not thicker: thicker ones strain their root more (38, plate 8)
+SIZES |= {
+    "SF": replace(SIZES["S"], preload=0.35, preload90=0.2, arm_h90=1.8),
+    "MF": replace(SIZES["M"], preload=0.35, preload90=0.3, arm_h90=2.6),
+    "LF": replace(SIZES["L"], preload=0.35, preload90=0.3, arm_h90=2.6),
 }
 
 
@@ -546,7 +559,7 @@ def _slot(p: SnapParams, beta: float) -> Part:
 
 
 def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
-    """One side (x < 0): the .slot to cut away, and what stays in it: .arm, .tooth, .bridge and .rib (or None)."""
+    """One side (x < 0): the .slot to cut away, and what stays in it: .arm, .tooth, .bridge, .rib and .post (or None)."""
     p = p.at(beta)
     if s := p.shaft_l:  # a dowel: the snap's, moved deeper
         parts = _arm_parts(_snap(p), beta)
@@ -564,9 +577,11 @@ def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
         outline += Pos(x + s * f / 2, y_root + (1 - f) / 2) * Rectangle(f, 1 + f) - Pos(x + s * f, y_root - f) * Circle(f)
     arm = arms * extrude(Pos(0, 0, p.bridge_t - h) * outline, amount=2 * h - p.bridge_t) & behind(p.front_t + m.front_gap)
 
-    # the bridge: the arm's lowest layer, from the root to the wall. The rest is built on it
-    bridge = arms * _box(m.bridge_x, (m.y0 - 1, y_root + 1), (-h, -h + p.bridge_t)) & behind(p.front_t - 0.05)
-    rib = arms * _box((x0, m.slot_x + 1), (free_end, free_end + 0.5), (-m.floor - 1, -h - m.rib)) if m.rib else None
+    # the bridge: the arm's lowest layer, from the root to the wall. The rest is built on it. With a post: to the arm's
+    # end, and the post carries it there
+    bridge = arms * _box(m.bridge_x, (free_end if p.post else m.y0 - 1, y_root + 1), (-h, -h + p.bridge_t)) & behind(p.front_t - 0.05)
+    post = arms * _box((m.bridge_x[0], m.bridge_x[0] + p.post), (free_end, free_end + POST_L), (-m.floor - 1, -h)) if p.post else None
+    rib = arms * _box((x0, m.slot_x + 1), (free_end, free_end + 0.5), (-m.floor - 1, -h - m.rib)) if m.rib and not p.post else None
 
     # the tooth: a piece of the ring. It starts above the bridge's layer and grows out of the arm at a
     # printable slope. Its top needs no slope
@@ -576,7 +591,7 @@ def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
     section = Polygon((x1 - 0.1, h), (x_in, h), (x_in, z_in), (x0, z_start), (x1 - 0.1, z_start), align=None)
     tooth = _tooth_ring(p) & arms * extrude(Plane.XZ * section, amount=p.tooth_w / 2, both=True) & behind(p.front_t + m.front_gap)
     tooth &= _box((-far, far), (-m.tooth_y, m.tooth_y), (-far, far))
-    return SimpleNamespace(slot=_slot(p, beta), arm=arm, tooth=tooth, bridge=bridge, rib=rib)
+    return SimpleNamespace(slot=_slot(p, beta), arm=arm, tooth=tooth, bridge=bridge, rib=rib, post=post)
 
 
 def _arm_h_needed(p: SnapParams, beta: float) -> float:
@@ -642,7 +657,7 @@ def _negative(p: SnapParams, beta: float) -> Part:
     if s := p.shaft_l:
         return _bore(p, beta) + Pos(0, 0, s) * _negative(_snap(p), beta)
     side = _arm_parts(p, beta)
-    cut = side.slot - [part for part in (side.arm, side.bridge, side.rib) if part]
+    cut = side.slot - [part for part in (side.arm, side.bridge, side.rib, side.post) if part]
     hole, m = _pocket(p, beta), _room(p, beta)
     if m.flat:
         hole &= _box((-99, 99), (-99, 99), (-1, m.arm_z + m.ceiling))
