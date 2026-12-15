@@ -677,7 +677,7 @@ At 90 the pin first touches the tooth 0.40 (M), 0.42 (S) and 0.41 (L) below the 
 - **±45 with the mix work** (0.25, S 0.20). One arm at 45 in 53 looks bad but works: a printing defect of that body.
 - **The user's next steps** (Dec 10): release candidates of the three sizes in two strengths, and the post under the arm instead of the bridge (the user's idea). If the candidates pass: PLA, and more angles (60, 75). If those pass: the clean-up and release 1.0. H, the double pin and the dowel come in later releases.
 
-## Plate 12: the release candidates 60–65, the post 66 and 67 (built Dec 10, 2026, not printed yet)
+## Plate 12: the release candidates 60–65, the post 66 and 67 (results from Dec 15, 2026)
 
 Two files in `out/`: `test_plate_60-67` (35 bodies, 129 × 97 mm) and `test_plate_61-67_windows` (3 windows). Print as they lie, without supports. Checked in the sliced plate (OrcaSlicer, 0.2 mm): every bridge line under an arm is part of a longer wall path. The posts print three layers from the slot's floor up to the arm: 0.8 as a small closed loop, 0.4 as one short line (0.38 wide, 0.4 long).
 
@@ -734,6 +734,25 @@ At 90 the pin first touches the tooth 0.38–0.42 below the arm's upper edge, as
 - M at ±90 (61): better than 53?
 - Strong against medium: a clear step at every angle? The strong first push at 90 (64, 65, and the two 64 alone): do the bridges break cleanly, does an arm turn aside or break?
 - The post (66, 67) against the bridge (61 at 0 and 90): is the first push easier? Does the arm come off the post cleanly, and does it drag over the post's broken top on later clicks (a scratching feel, or a weaker click)? The windows show the post at 90 from the side (61 the bridge, 66 and 67 the posts).
+
+| Body | Result (PETG) |
+| --- | --- |
+| Block 60 (S) | All work. 0 a nice force, ±45 slightly less, **±90 too weak** (light instead of medium) |
+| Block 61 (M) | **All work great** |
+| Block 62 (L) | **All work great** |
+| Block 63 (SF) | **0 loses its force quickly**; the rest fine, but not much stronger than medium |
+| Block 64 (MF), 64 at 90 alone twice | 0, ±45, -90 strong. **+90 broke at the first push in 2 of 3**; the third works, weaker, its teeth badly damaged |
+| Block 65 (LF), 65 at 90 alone | **All work great**, strong |
+| 66 (M, post 0.8), 0 and 90 | Nice. 0 quite strong, a clear click; 90 medium |
+| 67 (M, post 0.4), 0 and 90 | Both nice, medium |
+
+**What we learned**
+
+- **M and L medium are done:** every angle works on 61 and 62, after plate 11's 53 and 55. These go into release 1.0.
+- **S at ±90 needs more preload.** 0.15 is too little; SF's 0.2 at ±90 was fine (63). At 0, 0.30 is right (60), 0.35 is too much (63 loses it quickly): S's arm at 0 is the shortest and the most strained (15.4 % at 0.35).
+- **MF at +90 is too hard on the first push.** 14.9 N estimated, preload 0.3, arms 2.6 tall. LF with about the same numbers (14.1 N) works, so the limit lies close; -90 works (the first push there doesn't fight the bridge the same way). M's +90 with 0.25 (61) works.
+- **Strong works where the arm is long and the push gentle:** LF everywhere, MF and SF away from +90. S strong is barely stronger than medium.
+- **The post works as well as the bridge** (66, 67), at 0 with 0.8 even a stronger click. No dragging reported. It stays an option (`post`), the bridge stays the default.
 
 ## Old Fusion 360 version
 

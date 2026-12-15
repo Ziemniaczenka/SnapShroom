@@ -1,46 +1,26 @@
 # Plan
 
-Where we are (plate 11): S, M and L work at 0, ±45 and ±90 (PETG). 90 works since the gentler first push of plate 8. **0 works now too:** with more preload at 0 (0.25–0.30) every M and L socket held with a medium force, with 0.35 a strong one (49, 58). Still weak: S at 0 after many clicks (54, 59), and M at ±90 in one block (53: weaker, the pin turns at 90). The double dowel with taller arms (42) works. Results and reasons: [test_prints.md](test_prints.md).
+Where we are (plate 12, Dec 15, 2026): **M and L medium work at every printed angle** (0, ±45, ±90, PETG; 61, 62 after 53, 55). LF (strong L) too. Not yet: S at ±90 (too weak), SF at 0 (loses its force), MF at +90 (breaks at the first push). The post works as well as the bridge. Results and reasons: [test_prints.md](test_prints.md).
 
-**Plate 12 is built (Dec 10, 2026), not printed yet:** the release candidates. What's on it: [test_prints.md](test_prints.md).
+## Now: release 1.0 (the user, Dec 15, 2026)
 
-## The road to 1.0 (the user, Dec 10, 2026)
+A first version other projects can use. **Finished in 1.0: `"M"` and `"L"`, medium** (the table as printed on 61 and 62), with `SnapPin`, `SnapSocketNegative`, `SnapSocket`, `snapfit()`, `mate_location()`. **Experimental** (in the code, marked as such): S, the strong rows SF/MF/LF, `post`, `SnapDoublePin`, the dowel (`shaft_l`). Size H, the double pin and the dowel come in later releases.
 
-1. **Release candidates:** S, M and L in two strengths (plate 12). Beside them an experiment: a post under the arm instead of the bridge.
-2. **If they pass:** PLA, and more angles (60, 75, -60, -75). The next plate.
-3. **If those pass:** the clean-up (below), then release 1.0.
-4. **Later releases:** size H, the double pin, the dowel.
+1. **Plate 13, the release check.** Only M and L medium, the table unchanged:
+   - **Other angles:** 60, 75, -60, -75 were never printed, and `beta` takes any angle. M and L blocks with those faces (or pairs). If they fail, 1.0 says which angles are tested.
+   - **PLA:** blocks 61 and 62 again, printed in PLA. The arm's root is strained about 12.5 % at 0, more than PLA likes. If PLA fails, 1.0 says PETG, and PLA becomes its own step.
+   - **On the side, experimental** (doesn't hold up the release): S with `preload90` 0.2 (SF had it at ±90 and worked); MF gentler at +90 (`preload90` 0.25, as M medium); SF dropped (barely stronger than S, and loses it at 0).
+2. **Freeze the geometry:** a test storing volume, area and bounding box of M's and L's pin and negative at every 5° (step 1 of the clean-up below). From then on the clean-up can't change what prints.
+3. **The clean-up** (below), only as far as it makes the use clear: the user's part first, the history out of the comments, names for bare numbers. The frozen test guards it.
+4. **README for 1.0:**
+   - finished and experimental clearly apart: a table of what's tested (size, angles, strength, material), and an "Experimental" section for the rest;
+   - **pictures that explain the concept:** a section across the arms (pin head, groove, tooth, the arm bending out, preload), a section along the pin (front wall, neck, head), the print direction and `beta` at 0, 45, 90, and how `mate_location` places it. Drawn from the code (a script in `tools/` makes them), so they stay right when values change;
+   - a short "use it in your project" (install from git, place a socket, subtract it, add the pin).
+5. **License** (the user's choice; none yet), then the tag 1.0.0. The ReThink case can then depend on it by git URL.
 
-## Now: release candidates (plate 12)
+## Done: release candidates (plate 12, Dec 10–15, 2026)
 
-In the table since Dec 10. Medium is the table's S, M and L; strong is new: SF, MF and LF (F for "firm", as the markings planned). Strong and medium take the same pins.
-
-- **Medium:**
-  - S: preload 0.30 at 0 (0.25 and 0.20 got weaker after many clicks), and its arms 1.5 tall at 0 as well (they were 1.2). That gives more force for the same strain. And 0.1 longer (2.25), as deep as the old Fusion socket (3.71, the old one 3.73).
-  - M: preload 0.25 at ±90 instead of 0.2 (53 got weaker there, and the pin turned at 90).
-  - L: as plate 11's 55.
-- **Strong:**
-  - 0.35 at 0, as 49 and 58 (strong after 30 clicks).
-  - At ±90 more preload (M, L 0.3, S 0.2) and taller arms: M and L 2.6 (as 26 on plate 6, which worked at 90), up to the old Fusion socket's depth (4.4 at -90). S 1.8: its depth at 90 comes from the hole, so that costs nothing there.
-  - Not thicker arms: they strain their root more (38 on plate 8 felt only medium).
-- **Estimated** (first push at 0 / 45 / 90; depth at 0 / -45 / -90; width at 0):
-
-  | | First push | Depth | Width at 0 |
-  | --- | --- | --- | --- |
-  | S | 16.5 / 10.1 / 6.1 N | 3.71 / 4.52 / 3.60 | 6.00 |
-  | M | 18.8 / 13.9 / 10.3 N | 4.06 / 4.99 / 3.80 | 7.10 |
-  | L | 21.4 / 15.0 / 10.6 N | 4.06 / 5.25 / 4.20 | 9.10 |
-  | SF | 18.5 / 12.4 / 8.3 N | 3.71 / 4.61 / 3.60 | 6.10 |
-  | MF | 20.9 / 17.7 / 14.9 N | 4.06 / 5.25 / 4.40 | 7.20 |
-  | LF | 23.6 / 18.2 / 14.1 N | 4.06 / 5.39 / 4.40 | 9.20 |
-
-  The first push at 90 was what broke things on plate 7 (20 N, with shorter arms). MF's 14.9 N is below that, and taller arms resist turning aside. So MF goes to 90 twice more alone, LF once.
-- **The post** (the user's idea): instead of the bridge across to the wall, a post under the arm's free end carries the arm's first layer. The first push shears the arm off the post's top: a layer bond over a small area, maybe easier than tearing two lines. In the code: `post` (0 = the bridge), as wide as the arm (0.8) or only under its inner line (0.4); the arm bends away from it. Then no rib at ±90: the post stands there. On plate 12: M at 0 and at 90 with each post, and windows at 90, next to the bridge.
-
-What follows from plate 12:
-
-- **A candidate works at every angle, also after many clicks:** it stays as it is, for PLA and the other angles.
-- **The post breaks off easier and doesn't drag:** then it can replace the bridge, first at 90, where the first push matters most.
+Medium S, M, L and strong SF, MF, LF (same pins), and the post under the arm's free end instead of the bridge (the user's idea). M, L, LF work everywhere; S weak at ±90; SF loses its force at 0; MF breaks at +90 at the first push (2 of 3); the post as good as the bridge. Details: [test_prints.md](test_prints.md), plate 12.
 
 ## Done: more preload at 0 (plate 11, Dec 10, 2026)
 
@@ -85,19 +65,19 @@ The pins pull out easily when pried, because the head is short. A dowel carries 
 - **In the table since Dec 9:** `shaft_gap` 0.05 by default (the user).
 - **Later** (the user, Dec 9: dowels wait): the bore without air for the standing dowel (`shaft_gap=0`, with 42's dowels), single dowels at -90 and 90, 9 long, a dowel for M. Prying and breaking: not tried yet.
 
-## After that
+## After 1.0
 
-- **Then 60 and 75** (and -60, -75), never printed: a block with other faces, or pairs.
+- **S and the strong step** (plate 12): S at ±90 and MF at +90 to fix, then they leave "experimental".
+
 - **More strength, if strong isn't enough:** a steeper slope under the head (`release_angle`): more hold for the same bend, but a new pin. At 0 taller arms where the hole allows it (L up to 3.98: the dowel 42 on plate 9 felt nice), otherwise thicker ones (M's arms can't grow: 2.12 at most, 2.0 now; with `arm_t=1.0` M is strained about 10.8 %, as plate 8's medium). Or `arm_t` changing with beta (a new `arm_t90`). A simpler way to ask for strong (`strength="strong"`) comes with the clean-up; today it's the rows SF, MF, LF.
 - **The pin's wear** (24: after many cycles weaker, the head wears round). Plate 7: 33 (longer head) against 32, no difference yet; it needs many cycles. If the long head helps: `head_l` for every size (the pin gets longer, the socket only at 90). Not tried yet: pins printed lying (the head's edge is then made of lines, not of layer steps). Why it matters: after the first click the arm works only in its last 0.2 mm of bending, near the head's edge, so a worn edge takes a big part of it. The longer arms at ±90 give more of that range.
-- **The pin turns freely after the first click** (32, 33, 36, 39, 41, 43, 50 at 0): more preload stopped it at 0 (plate 11). Left: M at 90 in a block (53), which gets more preload at ±90 on plate 12.
+- **The pin turns freely after the first click** (32, 33, 36, 39, 41, 43, 50 at 0): more preload stopped it at 0 (plate 11). At ±90 too, with 0.25 (61, plate 12). Solved.
 - **The biggest room over all angles** (asked Dec 9, 2026). The socket's size changes with beta. A design whose angle changes (a parametric part, the same socket in several places) has to keep room for the biggest one. The plan:
   - **A function** that gives the box holding the negative at every angle, or at every angle in a range (`betas=(-90, 90)`). The box is in the mating frame (X the way the arms bend, Z along the pin), so its sides line up from angle to angle. It also gives the same box with `wall` around it, for a block.
   - **Sampling:** the biggest isn't at 0 or ±90. Plate 8's M is deepest at -45 (4.99; 4.06 at 0, 3.80 at 90), and its height changes too. So sample every 1° (cached), take the furthest point on each side, and round up a little.
   - **A test** that the negative at every 5° and at random angles lies inside the box.
   - The pin is the same at every angle, so only the socket needs this.
-- **A post instead of the bridge** (the user's idea, Dec 10, 2026): on plate 12, see Now. What could go wrong: PETG's layer bond is strong, and the arm may drag over the broken top on every click (so the post sits under the arm's inner edge, which moves away from it).
-- **Then the clean-up for sharing,** see below.
+- **The post** (`post`, plate 12): works as well as the bridge. Stays an option; the bridge stays the default.
 
 ## Cleaning up the code for sharing (asked Dec 8, 2026)
 
@@ -124,7 +104,7 @@ Worth it once the table stops changing: after 0 is solved, or after the strong s
 
 - **Double pins:** back with the bigger pins. Printed standing they held well, lying they were weak.
 - **Size H (huge).**
-- **PLA:** the arms bend too far for it (about 10 % at the root, PLA breaks at a few %). Longer arms help, at ±90 for free (Z's 3.2). A PLA table may need a smaller bite.
+- **PLA** (plate 13 tests M and L): the arms bend too far for it (about 10 % at the root, PLA breaks at a few %). Longer arms help, at ±90 for free (Z's 3.2). A PLA table may need a smaller bite.
 - **Random parameter sets that fail** in `pytest -m slow`. Every change of what is drawn brings up others; each of these also fails with the code from before, none is a table row:
   - Dec 7, 2026, case 46 (-58.5°, tall arms, a short tip): the tooth's top corner comes 0.376 close to the hole's narrowing end, 0.4 planned. `_room()` checks the hole's width only at the tooth's deepest point. Checking `gap_xy` deeper fixes it, but moves the slot's inner wall of every size by 0.06–0.09: only together with other changes, with a test print.
   - Dec 7, case 56 (72.6°, `gap_front=0.7`, `release_angle=31`): the tooth's deep slope crosses its own end face after the Boolean. Fine with `gap_front` up to 0.6.
