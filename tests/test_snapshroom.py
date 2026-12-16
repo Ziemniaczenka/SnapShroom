@@ -8,11 +8,11 @@ from math import cos, radians, sin
 from types import SimpleNamespace
 
 import pytest
-import snapfit as sf
+import snapshroom as sf
 import test_bodies as bodies
 from build123d import *
 from checks import check, estimate, flat_ceilings, hanging_edges, hanging_loop, islands, random_params
-from snapfit import SIDE_AIR, SIZES, SnapDoublePin, SnapPin, SnapSocket, SnapSocketNegative, mate_location, snapfit
+from snapshroom import SIDE_AIR, SIZES, SnapDoublePin, SnapPin, SnapSocket, SnapSocketNegative, mate_location, snapfit
 
 M = SIZES["M"]
 PARAMS = {f.name for f in fields(sf.SnapParams)}
@@ -113,7 +113,7 @@ def test_pin_does_not_depend_on_the_arms():
     assert SnapPin("M").volume == pytest.approx(SnapPin("M", arm_l=3, arm_t=1.2, preload=0, preload90=0.4, post=0.8).volume, rel=1e-9)
 
 
-@pytest.mark.parametrize("size", "SML")
+@pytest.mark.parametrize("size", "ML")  # no strong S (plate 12)
 def test_strong_has_the_same_pin(size):
     """Medium and strong (F) sockets take the same pins."""
     pin_fields = [f.name for f in fields(sf.SnapParams)][: [f.name for f in fields(sf.SnapParams)].index("shaft_l") + 1]
@@ -254,7 +254,7 @@ def test_mate_location():
         plane, b = Plane(place), radians(beta)
         assert (plane.origin - Vector(1, 2, 3)).length < 1e-6
         assert (plane.z_dir - insert).length < 1e-6
-        assert (plane.y_dir * cos(b) - plane.z_dir * sin(b) - up).length < 1e-6  # print-up, as snapfit.py defines it
+        assert (plane.y_dir * cos(b) - plane.z_dir * sin(b) - up).length < 1e-6  # print-up, as snapshroom.py defines it
         if arm:
             assert (plane.y_dir * sin(b) + plane.z_dir * cos(b)).dot(arm) > 0  # the roots point where they should
 
@@ -284,7 +284,7 @@ def test_joint_and_builder_mode():
 
 
 # --- the printed test bodies
-@pytest.mark.parametrize("version, size, beta, overrides", bodies.TESTS)
+@pytest.mark.parametrize("version, size, beta, overrides", bodies.TESTS + bodies.RELEASE)
 def test_test_bodies(version, size, beta, overrides):
     if overrides.get("old") and not bodies.OLD.exists():
         pytest.skip("the old STEP files are not in git")

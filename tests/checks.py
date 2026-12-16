@@ -1,4 +1,4 @@
-"""Checks for snapfit.py: geometry, printability, and a rough force estimate.
+"""Checks for snapshroom.py: geometry, printability, and a rough force estimate.
 
     check(p, beta)        all problems of one joint, as text
     hanging_edges(p, b)   the ceiling's first layer: its edges that hang over the arms
@@ -7,7 +7,7 @@
     islands(body)         cuts a body into layers: does anything start in mid-air?
     estimate(p)           push-in and pull-out force, strain
 
-pytest runs them (test_snapfit.py). By hand, to try values: the last cell, or `python tests/checks.py`.
+pytest runs them (test_snapshroom.py). By hand, to try values: the last cell, or `python tests/checks.py`.
 """
 
 # %% Setup
@@ -17,13 +17,13 @@ from dataclasses import replace
 from math import atan, cos, degrees, radians, sin, tan
 
 import numpy as np
-import snapfit as sf
+import snapshroom as sf
 from build123d import *
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Check
 
 if __name__ == "__main__":
     importlib.reload(sf)  # the console keeps the OLD module until you reload it
-from snapfit import SIZES, SnapParams, SnapPin, SnapSocket, SnapSocketNegative  # noqa: E402
+from snapshroom import SIZES, SnapParams, SnapPin, SnapSocket, SnapSocketNegative  # noqa: E402
 
 
 # %% Geometry and printability

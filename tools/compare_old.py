@@ -22,9 +22,9 @@ from ocp_vscode import Camera, show
 
 if (folder := str(Path(__file__).resolve().parent)) not in sys.path:  # for test_bodies.py
     sys.path.insert(0, folder)
-from test_bodies import old_bodies  # noqa: E402  (it also reloads snapfit: the console keeps the OLD module)
+from test_bodies import old_bodies  # noqa: E402  (it also reloads snapshroom: the console keeps the OLD module)
 
-from snapfit import SIZES, SnapPin, SnapSocket, SnapSocketNegative  # noqa: E402
+from snapshroom import SIZES, SnapPin, SnapSocket, SnapSocketNegative  # noqa: E402
 
 
 def old(size: str, kind: str) -> tuple[Solid, Solid, Solid]:

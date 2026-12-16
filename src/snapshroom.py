@@ -1,4 +1,4 @@
-"""Parametric snap fit for 3D printing: a round pin, and a socket with two flexing arms.
+"""SnapShroom: a parametric snap fit for 3D printing. A round pin, and a socket with two flexing arms.
 
     SnapPin("M")                        the pin: the same for every printing direction
     SnapSocketNegative("M", beta=45)    subtract it from your part: that makes the socket
@@ -24,7 +24,7 @@ The arms always lie flat when printing, so they bend within the layers at every 
 and the opening turn with beta.
 
 IN A DESIGN:
-    from snapfit import SnapPin, SnapSocketNegative, mate_location
+    from snapshroom import SnapPin, SnapSocketNegative, mate_location
 
     place, beta = mate_location((10, 0, 5), insert=(0, 0, -1), print_up=(0, 0, 1))
     bottom -= place * SnapSocketNegative("M", beta=beta)
@@ -278,10 +278,10 @@ SIZES: dict[str, SnapParams] = {  # the table's rows. What was printed, and how 
     "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.1, tip_l=2.1, front_t=0.4, groove_r=0.55, arm_h=2.4, arm_h90=2.4, arm_l90=3.2, tooth_w=2.4),
 }
 # the strong step: F ("firm") after the size, the same pins. At 0 more preload (49 and 58 held strongly with 0.35, plate 11).
-#   At ±90 more preload and taller arms: M and L up to the old Fusion socket's depth (4.4 at -90), S's depth there comes
-#   from the hole. Strong from taller arms, not thicker: thicker ones strain their root more (38, plate 8)
+#   At ±90 more preload and taller arms, up to the old Fusion socket's depth (4.4 at -90). Strong from taller arms, not
+#   thicker: thicker ones strain their root more (38, plate 8).
+#   No strong S: SF (plate 12) was barely stronger than S and lost its force at 0
 SIZES |= {
-    "SF": replace(SIZES["S"], preload=0.35, preload90=0.2, arm_h90=1.8),
     "MF": replace(SIZES["M"], preload=0.35, preload90=0.3, arm_h90=2.6),
     "LF": replace(SIZES["L"], preload=0.35, preload90=0.3, arm_h90=2.6),
 }
@@ -855,8 +855,8 @@ if __name__ == "__main__":
         for name in SIZES:
             for beta in (0, 90, -90):
                 joint = snapfit(name, beta)
-                bodies = Compound(label=f"snapfit {name} b{beta}", children=[joint.pin, joint.socket_negative, joint.socket])
-                export_step(bodies, OUT / f"snapfit_{name}_b{beta}.step")
+                bodies = Compound(label=f"snapshroom {name} b{beta}", children=[joint.pin, joint.socket_negative, joint.socket])
+                export_step(bodies, OUT / f"snapshroom_{name}_b{beta}.step")
     else:
         print("export skipped: EXPORT = False")
 

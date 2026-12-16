@@ -3,20 +3,23 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "snapfit"
+name = "snapshroom"
 version = "0.1.0"
-description = "Parametric snap fit for 3D printing with build123d: a round pin and a socket for any printing direction"
+description = "SnapShroom: a snap fit for 3D-printed parts in build123d. A mushroom-shaped pin and a socket that prints without supports in any direction"
+keywords = ["build123d", "snap fit", "snap-fit", "3D printing", "FDM", "joint", "CAD", "parametric"]
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["build123d>=0.13,<0.14", "numpy"]
 
 [project.optional-dependencies]
 test = ["pytest", "numpy"]
-tools = ["ocp_vscode", "ipykernel"]
+tools = ["ocp_vscode", "ipykernel", "pillow"]
 
 [tool.setuptools]
 package-dir = { "" = "src" }
-py-modules = ["snapfit"]
+py-modules = ["snapshroom"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

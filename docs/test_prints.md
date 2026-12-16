@@ -754,6 +754,64 @@ At 90 the pin first touches the tooth 0.38–0.42 below the arm's upper edge, as
 - **Strong works where the arm is long and the push gentle:** LF everywhere, MF and SF away from +90. S strong is barely stronger than medium.
 - **The post works as well as the bridge** (66, 67), at 0 with 0.8 even a stronger click. No dragging reported. It stays an option (`post`), the bridge stays the default.
 
+## Plate 13: the release check 68–71, experiments 72 and 73 (results from Dec 15, 2026)
+
+Two files in `out/`: `test_plate_68-73` (PETG, 20 bodies, 128 × 60 mm) and `test_plate_70-71_PLA` (PLA, 8 bodies, 107 × 22 mm). Print as they lie, without supports. Checked in the sliced plate (OrcaSlicer, 0.2 mm, the H2D settings of the saved project `plate_A-D_printed`): at 60, 75 and -60 the arm's first layer is an overhang wall inside a longer wall path (11–81 mm), no bridge line of its own. 70–73 are plate 12's geometry.
+
+Release 1.0 is M and L medium. This plate checks them where they weren't printed yet, the table unchanged:
+
+- **Other angles (68 M, 69 L):** 60, 75 and -60, a pair each. -60 is the flattest face that prints opening down (`overhang` 30°): from -60 to -90 the part's own face would need support, so -75 can't be a test body; -90 lies on the bed. 60 and 75 have the rib under the arm's free end (from ±60 on), as at 90, and no beam (only up to ±30).
+- **PLA (70 M, 71 L):** blocks 61 and 62 again, in PLA. PLA is stiffer (about 3500 MPa against 2000) and more brittle: the first push is harder, and the root at 0 is strained 12.5 % as in PETG.
+- **Experimental, on the side:**
+  - 72: S with `preload90` 0.2 (60 was too weak at ±90 with 0.15; SF had 0.2 there and was fine). 0 unchanged (0.30), ±45 0.25.
+  - 73: MF with `preload90` 0.25 at +90, as M medium (64 broke at the first push in 2 of 3 with 0.3). A pair and two sockets alone: three first pushes.
+- **SF is out of the table:** barely stronger than S, and it lost its force at 0 (63).
+
+Estimated (PETG unless said). Click left with the layer steps 0.22 (S 0.16), resting at 60° on the pin everywhere:
+
+| | Preload | First push | Strain at the root | Depth | Width |
+| --- | --- | --- | --- | --- | --- |
+| M at 60 / 75 / -60 (68) | 0.263 / 0.253 / 0.263 | 12.0 / 10.7 / 12.0 N | 8.0 / 7.3 / 8.0 % | 4.51 / 4.11 / 5.04 | 7.03 / 7.01 / 7.03 |
+| L at 60 / 75 / -60 (69) | 0.225 / 0.207 / 0.225 | 12.6 / 11.1 / 12.6 N | 7.5 / 6.7 / 7.5 % | 4.86 / 4.50 / 5.39 | 8.95 / 8.91 / 8.95 |
+| M PLA at 0 / 90 (70) | 0.30 / 0.25 | 25.9 / 15.2 N | 12.5 / 7.0 % | as 61 | |
+| L PLA at 0 / 90 (71) | 0.30 / 0.20 | 29.3 / 15.6 N | 12.5 / 6.4 % | as 62 | |
+| S at 90 / 45 / 0 (72) | 0.20 / 0.25 / 0.30 | 6.9 / 10.6 / 16.5 N | 6.2 / 9.2 / 14.2 % | 3.60 / 4.30 / 3.71 | |
+| MF at 90 (73) | 0.25 | 13.4 N | 7.0 % | 4.00 | 7.00 |
+
+For comparison, plate 12: M at 45 / 90 13.9 / 10.3 N, S at 90 6.1 N (too weak), MF at 90 14.9 N (broke), LF at 90 14.1 N (fine). The PLA numbers take PLA's stiffness (3500 MPa) and 60 MPa where the root starts to give in: a rough guess. At 60 and 75 the pin first touches the tooth 0.62 / 0.45 (M) and 0.69 / 0.48 (L) below the arm's upper edge (at 90: 0.38).
+
+| Version | What | Bodies |
+| --- | --- | --- |
+| 68 (M) | 60, 75, -60 | 3 pairs |
+| 69 (L) | 60, 75, -60 | 3 pairs |
+| 70 (M) | PLA, as 61 | block and 3 pins |
+| 71 (L) | PLA, as 62 | block and 3 pins |
+| 72 (S) | experimental: `preload90` 0.2 | block and 3 pins |
+| 73 (MF) | experimental: `preload90` 0.25 at 90 | pair, and 2 sockets alone |
+
+**What to look at:**
+
+- 68 and 69: medium like 61 and 62 at every angle, after 30 clicks or more? Does the pin turn, does it get weaker?
+- 70 and 71 (PLA): does the first push at 0 crack an arm or a tooth? Weaker after many clicks than PETG (61, 62)? Arms that stay bent open?
+- 72 (S): ±90 now medium? 0 and ±45 as 60?
+- 73 (MF at 90): do all three survive the first push? Strong, or only medium now?
+
+| Body | Result |
+| --- | --- |
+| 68 (M) at 60, 75, -60, PETG | **All work great** |
+| 69 (L) at 60, 75, -60, PETG | **All work great** |
+| Block 70 (M), PLA | Works, but **an arm broke at 0 and at -45**. +90 not tested: the print ended early |
+| Block 71 (L), PLA | Works, but **an arm at 0 cracked after about 15 clicks**. +90 and +45 not tested: the print ended early |
+| Block 72 (S, `preload90` 0.2), PETG | All work, but **+90 and +45 get weaker than the others** after a few tens of clicks |
+| 73 (MF, `preload90` 0.25 at +90), PETG | **Works nicely, also after many clicks** |
+
+**What we learned**
+
+- **M and L medium are tested over the whole range** that prints without support: 0, ±45, 60, 75, -60, ±90 (61, 62, 68, 69). Between -60 and -90 the socket works too, but the part's own face around it needs support (`overhang` 30°).
+- **PLA isn't supported in 1.0** (the user): the arms at 0 are strained about 12.5 % at the root on the first push, and PLA breaks there (70, 71), as feared. 1.0 is for PETG and materials about as stiff and tough. A PLA table needs a smaller bend (longer arms or less bite) and a print of its own.
+- **S stays experimental:** 0.2 at ±90 isn't enough over many clicks, and +45 (0.25) gets weaker too. Plate 12's S at ±45 (0.225) was "slightly less" already. S's arms are the shortest: more preload there strains them more, so taller or longer arms are the next thing to try.
+- **MF at +90 works with 0.25** (73): the first push no longer breaks it. Not tested: whether it still feels strong, and -90 with 0.25 (it worked with 0.3 on 64). MF stays experimental in 1.0; `preload90` 0.25 in its row waits for the user's yes.
+
 ## Old Fusion 360 version
 
 Most of the old prototypes have fused arms too (0.2 mm of air above and below), in a few one or both arms move.

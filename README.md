@@ -1,57 +1,129 @@
-# snapfit
+# SnapShroom
 
-A parametric snap fit for 3D printing, made with [build123d](https://github.com/gumyr/build123d): a round pin, and a socket with two flexing arms that you cut into your part. The socket prints without supports in any direction you choose.
+Snap-together joints for 3D-printed parts, made with [build123d](https://github.com/gumyr/build123d). Put a mushroom-shaped pin on one part and cut the socket into the other: push them together and they click shut. No screws, no glue, no inserts, and they come apart again when you pull hard or easier if you pry at an angle.
 
-![The socket and the pin at five printing angles](docs/overview.png)
+The socket prints without supports in any direction, so the joint can go on any face of your part, however the part lies on the build plate. One line of code places it. Pin also print regardless of orientation though some may require supports.
+
+![A box and its lid with one corner cut away: pins on the lid over sockets in the box's corner posts, then pushed together and clicked shut, the joint magnified: the pin's head held by two teeth](docs/joining.png)
+
+<!-- image: a printed box, open and clicked shut -->
+
+## What you can do with it
+
+- **Close a box:** a lid on a case, a cover over electronics, a battery door.
+- **Split a part** that is too big for the printer, or would need supports in one piece, and click the pieces together.
+- **Hold parts that must come off again:** a panel you open for service, a holder you take out.
+- **Join at any angle:** the socket can face up, sideways, down or anything between, whichever way the part with it is printed.
+
+The pin sits tight: the socket's arms keep pressing on it, so it doesn't rattle or tilt after many clicks.
+
+## What's tested (release 1.0)
+
+| Size | Opening  | Click force | Printing angles `beta` | Material |
+| --- | --- | --- | --- | --- |
+| `"M"` | 4 mm | medium | every angle from -90 to 90 (printed at 0, ±45, 60, 75, -60, ±90) | PETG |
+| `"L"` | 6 mm | medium | every angle from -90 to 90 (printed at 0, ±45, 60, 75, -60, ±90) | PETG |
+
+- Printed with a 0.4 mm nozzle and 0.2 mm layers, and clicked tens of times: they keep their force, and the pin doesn't tilt. 
+- Use PETG, or a material about as stiff and tough. **Not PLA:** its arms broke at the first pushes.
+- Between -60 and -90 the socket itself prints fine, but the face of your part around it hangs over by more than 30° and needs support. Every test print and what it showed: [docs/test_prints.md](docs/test_prints.md).
+
+Everything else in the code is [experimental](#experimental).
+
+## Try it first
+
+Print the tested joints before you design with them: a block for M and one for L, each with a socket at 90, 45, 0, -45 and -90, and two pins beside each block. Click a pin into every socket, pull it out, pry it off.
+
+![The test plate as printed: an M block and an L block with five sockets each, two pins beside each block](docs/try_plate.png)
+
+```
+git clone https://github.com/Ziemniaczenka/snapshroom
+cd snapshroom
+pip install -e .
+python tools/try_plate.py
+```
+
+That writes `out/snapshroom_1.0_M_L.3mf` (and `.step`). Print it as it lies, without supports, in PETG with 0.2 mm layers. The blocks are marked with their size on the back, the pins on their underside.
+
+## Use it in your project
+
+Not on PyPI. Install it from git, or from a clone, into your project's virtual environment:
+
+```
+pip install git+https://github.com/Ziemniaczenka/snapshroom
+pip install -e path/to/snapshroom
+```
+
+Then cut the socket into one part and add the pin to the other. `mate_location()` takes the point on the face where the two parts touch, the way the pin goes in, and which way is up when the socket's part is printed. It returns the place and the printing angle `beta`:
 
 ```python
 from build123d import *
-from snapfit import SnapPin, SnapSocketNegative, mate_location
+from snapshroom import SnapPin, SnapSocketNegative, mate_location
 
 case = Pos(0, 0, 5) * Box(40, 30, 10)
 lid = Pos(0, 0, 11) * Box(40, 30, 2)
 
-# on top of the case, the pin goes down into it, the case is printed as it stands
+# on top of the case: the pin goes down into it, and the case is printed as it stands
 place, beta = mate_location((10, 0, 10), insert=(0, 0, -1), print_up=(0, 0, 1))
 case -= place * SnapSocketNegative("M", beta=beta)
 lid += place * SnapPin("M")
 ```
 
-**Status:** S, M and L work at 0, ±45 and ±90 (PETG). 90, the hard one, worked 27 times in 28 since the gentler first push of plate 8. 0 works since plate 11: there the arms press harder (`preload`), and M and L held with a medium force, with a little more a strong one. The table now has release candidates in two strengths, medium and strong (`"SF"`, `"MF"`, `"LF"`), with the same pins: test plate 12, not printed yet. Beside them an experiment: a post under the arm instead of the bridge (`post`). The dowel, which carries bending, works: with a closer bore (`shaft_gap=0.05`) and taller arms, the one printed lying doesn't pivot (plate 9). See [docs/test_prints.md](docs/test_prints.md) and [docs/plan.md](docs/plan.md).
-
-## How it works
-
-- **The arms always lie flat when printing,** so they bend within the layers. Only the opening and the teeth turn with `beta`, the printing angle: 90 = opening up, 0 = sideways, -90 = on the build plate.
-- **The teeth rest on the slope under the pin's head,** where it's steep (60°), and press a little. That pulls the pin in. Higher up, on the head's round edge, the contact is flatter and holds less (plates 9 and 10).
-- **The arms press harder at 0** (`preload`, and `preload90` at ±90). There the arm is short and loses part of its press after the first click. Where it bends further, its slot gets wider by itself.
-- **Each arm is built on a bridge,** two lines wide, from its root to the wall. The bridges should break the first time you put the pin in. An experiment (plate 12): `post=0.8` ends the bridge at the arm's free end and puts a post under it instead.
-- **The side wall stops the arm** just behind its furthest position, so it can't be bent too far.
-- **The ceiling over the arms starts with straight bridges.** Curved lines in the air sag, and then the arms stick to the ceiling. There are 3–5 layers of air as well.
-- **The pin is the same for every `beta`.** Printed standing, or lying with a flat side cut on it, it held about the same (plate 5).
-
-## What you get
+Print the case as you told `mate_location()`: the socket is only right for that direction. The pin is the same for every `beta`.
 
 | | |
 | --- | --- |
 | `SnapPin("M")` | the pin: add it to a part |
-| `SnapDoublePin("M")` | a loose pin for two sockets, when neither part can have a pin. Printed lying on its flat side, or with `flat=False` round and standing on a tip (holds much better; give it a brim) |
-| `SnapPin("L", shaft_l=6)` | a dowel (plates 8 and 9: works; with `shaft_gap=0.05` it doesn't pivot when printed lying): a round shaft before the snap, in a close bore, carries bending. The socket needs the same `shaft_l`, and gets that much deeper. `SnapDoublePin` too |
 | `SnapSocketNegative("M", beta)` | subtract it from a part: that makes the socket |
-| `SnapSocket("M", beta)` | a block with the socket and the thinnest walls: is there enough room in your part? |
+| `SnapSocket("M", beta)` | a block with the socket and the thinnest walls: is there enough material in your part? `missing = place * SnapSocket("M", beta).block() - part` shows what's missing |
 | `snapfit("M", beta)` | all three |
 | `mate_location(point, insert, print_up)` | where to put them, and the `beta` |
+| `print_location(beta)` | turns a socket from the joint's frame to the way it's printed |
 
-All bodies have the same origin (the pin's axis on the face where the parts touch) and a joint there, `"mate"`.
+All bodies share one origin, the pin's axis on the face where the parts touch, and have a joint there, `"mate"`. Their Z axis is the way the pin goes in, X the way the arms bend.
 
-Sizes `"S"`, `"M"` and `"L"` have an opening of 3, 4 and 6 mm, with a medium click. `"SF"`, `"MF"` and `"LF"` click stronger (release candidates, not printed yet); they take the same pin as S, M and L. Any value can be changed: `SnapPin("M", neck_d=3.1)`. The table and what each value does are at the top of [src/snapfit.py](src/snapfit.py). Give the pin and the socket the same changes.
+### The room it needs
 
-## Install
+The socket goes this deep into your part, at most, over all angles from -90 to 90 (in mm, in the joint's frame). Leave 0.8 of wall around it, more if the part carries load. The pin sticks out of its part by its length.
 
-Not published yet. From a clone, into the virtual environment of your project:
+| | Pin: Ø × length | Socket: depth | Socket: width (X) | Socket: Y |
+| --- | --- | --- | --- | --- |
+| M | 4.2 × 3.5 | 5.1 (3.8 at ±90, 4.1 at 0) | 7.1 | -3.5 to 3.7 |
+| L | 6.2 × 3.6 | 5.9 (3.9 and 4.2 at ±90, 4.1 at 0) | 9.1 | -3.6 to 3.9 |
 
-```
-pip install -e path/to/snapfit
-```
+## How it works
+
+![One joint cut open at the arms' layer: the pin's head has passed the two arms, and their teeth rest under it](docs/section.png)
+
+- **Two arms hold the pin.** When you push the pin in, its head bends them out; behind the head they spring back, and their teeth rest on the steep slope (60°) under it. They still press a little (the preload): that pulls the pin in and keeps it from tilting or rattling. Where the arm is short (at `beta` 0), it presses harder, because it loses part of its press after the first click.
+- **The arms always lie flat when printing,** so they bend within the layers and don't split between them. Only the opening and the teeth turn with `beta`, the printing angle: 90 = opening up, 0 = sideways, -90 = on the build plate.
+
+![The socket printed at five angles, cut through the pin's axis (back) and at the arms' layer (front): the opening turns, the arms stay flat](docs/print_angles.png)
+
+- **Each arm is built on a bridge,** two lines wide, from its root to the wall. The bridges break the first time you put the pin in: expect the first push to be harder.
+- **The side wall stops the arm** just behind its furthest position, so it can't be bent too far.
+- **The ceiling over the arms starts with straight bridges,** with a few layers of air above the arms, so they don't stick to it.
+- **Every value can be changed:** `SnapPin("M", neck_d=3.1)`. Give the pin and the socket the same changes. The table and what each value does are at the top of [src/snapshroom.py](src/snapshroom.py). A changed value is no longer the tested joint: print a test first.
+
+<!-- image: a socket printed with windows over its arms (tools/test_bodies.py, window=True), the pin in it -->
+
+## Experimental
+
+In the code, but not finished: they work in some directions, or weren't printed enough. See [docs/plan.md](docs/plan.md).
+
+| | Where it stands |
+| --- | --- |
+| `"S"` (3 mm opening) | works, but gets weaker at +45 and ±90 after many clicks |
+| `"MF"`, `"LF"`: a stronger click, the same pins as M and L | LF worked at every angle tested. MF broke at +90 on the first push; less preload there fixes it, not yet in the table |
+| `post=0.8` | a post under the arm's free end instead of the bridge to the wall: worked as well as the bridge |
+| `SnapDoublePin("M")` | a loose pin for two sockets, when neither part can have a pin. Printed lying on its flat side, or with `flat=False` round and standing on a tip |
+| `SnapPin("L", shaft_l=6)` | a dowel: a round shaft before the snap, in a close bore, carries bending. The socket needs the same `shaft_l`. Tested only at 0 |
+
+## Used in
+
+- [ReThink keyboard](https://github.com/Ziemniaczenka/ReThink_keyboard): older ThinkPad keyboards made into standalone Bluetooth and USB keyboards. Its 3D-printed case is generated in build123d, and its parts click together with SnapShroom joints.
+
+Using it somewhere? Open an issue or a pull request to add your project here.
 
 ## Development
 
@@ -61,8 +133,15 @@ pytest              about 4 minutes
 pytest -m slow      every angle and 60 random parameter sets, about 8 minutes
 ```
 
+`tests/test_frozen.py` holds release 1.0's geometry: the volume, area and bounding box of M and L at every 5°. A change to the code must keep them; a change to what prints is a new release.
+
 | | |
 | --- | --- |
-| `tools/test_bodies.py` | pairs and blocks (all five angles in one) to print and pull apart, with a marking (version number, beta). Also with windows, to watch the arms |
-| `tools/compare_old.py` | the new sockets next to the old Fusion 360 ones (needs `reference/`, not in git) |
+| `tools/test_bodies.py` | pairs and blocks (all five angles in one) to print and pull apart, with a marking (version number, beta). Also with windows, to watch the arms. `TESTS` is the next test plate, `RELEASE` the one above |
+| `tools/try_plate.py` | exports `RELEASE`: the plate in [Try it first](#try-it-first) |
+| `tools/figures.py` | the pictures in this README, drawn from the code (`tools/render.py`) |
 | `tests/checks.py` | geometry, overhangs, layers, and a rough estimate of the force |
+
+## License
+
+[Apache License 2.0](LICENSE), as build123d.
