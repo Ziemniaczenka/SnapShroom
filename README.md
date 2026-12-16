@@ -8,6 +8,11 @@ The socket prints without supports in any direction, so the joint can go on any 
 
 <!-- image: a printed box, open and clicked shut -->
 
+> [!IMPORTANT]
+> Most of this repository was written by AI: the code, its tests, the tools and much of the text, from the author's plan, ideas, sketches and decisions, then reviewed, checked in CAD and printed by the author. Every value in the tested joints comes from printed test plates.
+>
+> Do with that information as you will.
+
 ## What you can do with it
 
 - **Close a box:** a lid on a case, a cover over electronics, a battery door.
@@ -44,6 +49,8 @@ python tools/try_plate.py
 ```
 
 That writes `out/snapshroom_1.0_M_L.3mf` (and `.step`). Print it as it lies, without supports, in PETG with 0.2 mm layers. The blocks are marked with their size on the back, the pins on their underside.
+
+**Without Python:** the [releases](https://github.com/Ziemniaczenka/snapshroom/releases) have the plate as 3MF and STEP, and a ZIP with every tested joint as STEP for any CAD program: M and L at 90, 45, 0, -45 and -90, each file with the pin, the socket negative and the socket.
 
 ## Use it in your project
 
@@ -139,6 +146,7 @@ pytest -m slow      every angle and 60 random parameter sets, about 8 minutes
 | --- | --- |
 | `tools/test_bodies.py` | pairs and blocks (all five angles in one) to print and pull apart, with a marking (version number, beta). Also with windows, to watch the arms. `TESTS` is the next test plate, `RELEASE` the one above |
 | `tools/try_plate.py` | exports `RELEASE`: the plate in [Try it first](#try-it-first) |
+| `tools/release.py` | the files for a GitHub release: the plate (3MF, STEP) and the joints as STEP in a ZIP, into `out/release_1.0/` |
 | `tools/figures.py` | the pictures in this README, drawn from the code (`tools/render.py`) |
 | `tests/checks.py` | geometry, overhangs, layers, and a rough estimate of the force |
 

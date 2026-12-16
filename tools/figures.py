@@ -67,7 +67,7 @@ if __name__ == "__main__":
     cut = [((side, y0, z), (1, 0, 0)) for z in (0, lift)] + [((x0, y0, z), (0, 1, 0)) for z in (0, lift)]
     opened = [(box - notch, CASE, CASE_CUT), (Pos(0, 0, lift) * (lid - notch), PIN, PIN_CUT)]
     clicked = [(box - notch, CASE, CASE_CUT), (lid - notch, PIN, PIN_CUT)]
-    look = (-0.5, 1.0, -0.7)
+    look = (-0.5, 1.0, -0.32)  # low (16°): a pin whole under the lid's front edge, beside the cut one
     picture = Image.new("RGB", (1600, 640), "white")
     view = fit(View(direction=look, size=(800, 640)), [s for s, _, _ in opened], margin=0.05, pad=(0, 0, 0, 50))
     picture.paste(render.render(opened, view, cut=cut, smooth=False), (0, 0))
