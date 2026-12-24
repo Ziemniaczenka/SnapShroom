@@ -812,6 +812,112 @@ For comparison, plate 12: M at 45 / 90 13.9 / 10.3 N, S at 90 6.1 N (too weak), 
 - **S stays experimental:** 0.2 at ±90 isn't enough over many clicks, and +45 (0.25) gets weaker too. Plate 12's S at ±45 (0.225) was "slightly less" already. S's arms are the shortest: more preload there strains them more, so taller or longer arms are the next thing to try.
 - **MF at +90 works with 0.25** (73): the first push no longer breaks it. Not tested: whether it still feels strong, and -90 with 0.25 (it worked with 0.3 on 64). MF stays experimental in 1.0; `preload90` 0.25 in its row waits for the user's yes.
 
+## Plate 14: M at 90 again, held off its middle, 74–77 (exported Dec 23, 2026; results after it)
+
+One file in `out/`: `test_plate_74-77` (PETG, 20 bodies, 74 × 107 mm, 18 cm³). Print as it lies, without supports, in 0.2 mm layers. Checked in the sliced plate (OrcaSlicer, 0.2 mm, the user's process with supports off, PETG HF: about 20 g, 1 h 50 min): in all 32 sockets the arm prints in the same ten layers, and its first layer is an overhang wall inside a path of 12 mm or more, no bridge line of its own. 77's printed face lies at 5.0 like the others'; only its tooth's layers are cut at other heights.
+
+Why: in the first full print of the ReThink T420 case (release 1.0, PETG, 0.2 layers) three of seven M sockets at 90 failed at the first push (one arm crushed down, no click), and most of the E480's hooks in their crop. On plates 12 and 13 M at 90 worked. Two things were different there:
+
+- **The pin is held.** A bar's other pin or its pocket keeps it from finding the socket's middle. The arm bends 0.60 (click 0.35, `preload90` 0.25) and the slot is 0.65 wide: a pin 0.1 off asks one arm for 0.70. The arm's free end is 1 mm past the tooth's middle and swings further than the tooth (0.8 to 0.9, estimated as a beam), so the wall may stop it even with the pin centred.
+- **The height.** Every test plate's sockets start on a whole layer, the case's don't. All that failed lie a quarter layer off (their face at x.25 or x.75 layers: control board bar right, adapter board bar right, top panel, the hooks). Of the four that held, one does too (adapter board bar left), three are half a layer off (control board bar left, both of the battery bar). At x.25 the layers put the first touch about 0.20 below the arm's upper edge instead of 0.40 (estimated), and plates 3 to 8 failed with 0.06 and 0.19. At x.75 (the top panel) it stays 0.40, so this doesn't explain that one.
+
+Kept simple (the user): only sockets and the normal pins. A strip has eight sockets, 9.0 apart, their arms bending along the strip. For every two sockets there's a plate with two pins, and the pins are further apart than the sockets: by 0.2 for "1" (each pin 0.1 off, outwards), by 0.4 for "2". The number on the plate is the offset in tenths of a millimetre. All pins are the released M.
+
+| Version | Socket at 90 | `preload90` / slot | Pin plates |
+| --- | --- | --- | --- |
+| 74 | the table (1.0) | 0.25 / 0.65 | 0, 1, 1, 2 |
+| 75 | only the slot wider | 0.25 / 0.85 | 0, 1, 1, 2 |
+| 76 | as the ReThink case has it now (`SOCKET_UP`) | 0.20 / 0.85 | 0, 1, 1, 2 |
+| 77 | the table, a quarter layer up (the strip 5.05 high, not 5.00) | 0.25 / 0.65 | 0, 0, 1, 1 |
+
+Estimated, for the arm on the side the pin is off to (0 / 0.1 / 0.2 off): it bends 0.60 / 0.70 / 0.80 and takes 5.2 / 6.3 / 7.8 N with `preload90` 0.25; 0.55 / 0.65 / 0.75 and 4.6 / 5.7 / 7.0 N with 0.20. MF's arms at 90 broke at about 7.5 N (64). The head has only 0.05 of air in the opening, so a pin 0.1 off already rubs on the front wall, and "2" tests that wall as much as the arms.
+
+**How to test:** the first push counts, so use every pair of sockets once with its own plate, at any place on its strip. Press the plate down straight and evenly, both pins at once: pressed in one after the other, the second is off by all of it (0.2 or 0.4). Don't touch the arms before.
+
+**What to look at:**
+
+- Per socket: did it click at the first push? If not, which arm: the outer one (the side its pin is off to) or the inner one, and was it crushed down or turned aside?
+- 74 against 75 and 76, plates 1 and 2: does the wider slot save the arm?
+- 77 against 74, plate 0: does the quarter layer fail with the pins in the middle?
+- 75 against 76, the ones that work: which holds better, and still after 30 clicks? M got 0.25 because it was weaker at 90 with 0.20.
+- Plate 2: if it fails in every strip, does the pin even get through the opening?
+
+**How to read it:**
+
+| Result | Then |
+| --- | --- |
+| 74 fails with 1 or 2, 75 and 76 hold | the slot: 75 or 76, whichever holds better. A new value in the table needs the user's yes |
+| 77 fails with 0, 74 holds | the height: a socket's face on a whole layer (ReThink's bars and panels), or a tooth with more margin |
+| 77 fails with 1, 74 with 1 holds | both together |
+| All hold | not these values: the case's own print (cooling, supports), or bars pushed in tilted, one pin after the other |
+
+| Body | Result |
+| --- | --- |
+| 74, plate 0 | Both work (first one pushed in, then both) |
+| 74, plate 1 | Both at once: **one broke**, the other works |
+| 74, plate 1 | One after the other: both work |
+| 74, plate 2 | Both work (probably one was pushed in before: not a clean test) |
+| 75, plate 0 | **Both destroyed** |
+| 75, plate 1 | **Both destroyed** |
+| 75, plate 1 | One works, **one destroyed** |
+| 75, plate 2 | One works, **one destroyed** |
+| 76, plate 0 | Both work |
+| 76, plate 1 | Both work |
+| 76, plate 1 | **One destroyed**, one works |
+| 76, plate 2 | Both work, weakened |
+| 77, plate 0 | Both work |
+| 77, plate 0 | **One destroyed**, one works |
+| 77, plate 1 | **Both destroyed** |
+| 77, plate 1 | Both work, slightly weakened |
+
+From 75 on both pins were pushed in at the same time.
+
+Destroyed: 74 1 of 8, 75 6 of 8, 76 1 of 8, 77 3 of 8. By the pin's offset, all strips together: 3 of 10 at 0, 7 of 16 at 0.1, 1 of 6 at 0.2.
+
+**What we learned**
+
+- **It isn't the slot being too narrow. The wider slot is worse** (75 against 74: only the slot differs; by chance about 1 in 25). Probably the wall holds the arm: when the pin presses the tooth down, the arm tips and its lower edge swings out, against the wall if that is close.
+- **The pin's offset doesn't matter much:** it fails on the middle too, and least at 0.2. So a held pin isn't the cause either.
+- **Less preload helps** (76 against 75: only `preload90` differs, 1 of 8 against 6; also about 1 in 25). Plates 8 to 11 had 0.20 with the slot 0.60 as well: of the M's at 90 noted there one failed (34).
+- **The quarter layer isn't settled:** 77 lost 3, 74 lost 1. That much is easily chance.
+- **M at 90 in release 1.0 has too little margin:** on plates 12 and 13 there were only a few of them. 74 itself lost one of eight, and three of its pairs weren't clean first pushes (one pin at a time, or pushed in before). Pushed in one at a time seems easier.
+- **Where it probably goes wrong** (estimated, not proven): in the first tenth of a millimetre. There the pin's round tip touches the tooth about 45° flat, so with friction it presses the arm down about twice as hard as aside, and the bridge still holds the arm's lower edge at the wall. If the bridge takes 3 N to let go (a guess), the tipping about doubles. A cone of about 30° from the axis presses down as much as aside, and the bridge then adds nothing to the worst moment.
+
+## Plate 15: M at 90, the first push: a pointier pin, the post, 78–82 (exported Dec 23, 2026)
+
+One file in `out/`: `test_plate_78-82` (PETG, 25 bodies, 74 × 134 mm, 23 cm³). Print as it lies, **without supports**, in 0.2 mm layers. Checked in the sliced plate (OrcaSlicer, the user's process with supports off, PETG HF: about 25 g, 2 h 15 min): every arm's first layer is part of a wall path of 10 mm or more. 82's posts print as one short line (0.4 long) in each of the three layers under the arm, all 16 of them.
+
+Strips as on plate 14, all on whole layers, all pins on the socket's middle (the offset didn't matter): eight sockets each, a plate with two pins for every two. Two ideas, tried on 75's socket, because there 6 of 8 failed: what helps shows at once. And two sockets that could become the table's.
+
+- **A pointier pin** (79, 81): a straight cone from the head down to radius 1.2 instead of the round edge (`cone=1.2`, only in `tools/test_bodies.py`). It only takes material off the tip, so it fits every socket already printed, and the released pins still fit too. Same length, same head and groove: the hold doesn't change.
+- **The post** (82): under the arm's inner edge, instead of the bridge to the wall (`post=0.4`, the user's idea from plate 12; 67 worked at 90). Nothing holds the arm's lower edge at the wall, and the post stands under the side that's pressed down.
+
+| Version | Socket: `preload90` / slot | Pin | Question |
+| --- | --- | --- | --- |
+| 78 | 0.20 / 0.60, as on plates 8 to 11 | released | is less preload alone enough? |
+| 79 | 0.20 / 0.60 | pointier | the best guess for a new table |
+| 80 | 0.25 / 0.85, as 75 | released | the reference: does it fail as often again? |
+| 81 | 0.25 / 0.85 | pointier | does the pin alone save the worst socket? |
+| 82 | 0.25 / 0.85, post 0.4 | released | does the post alone save it? |
+
+**How to test:** the same for every pair, or the strips can't be compared: a fresh pin plate, **both pins at once**, straight down, never one before. Then pull it out and push it in about 30 times, only the ones that worked.
+
+**What to look at:**
+
+- How many of eight fail in each strip, and how: crushed down, or turned aside?
+- 80 must fail often again (4 or more). If it doesn't, this print came out better, and 81 and 82 say little.
+- 81 and 82 against 80: 0 or 1 failed is a clear yes, 4 or more a no.
+- 78 against 79: which has none? After 30 clicks: does the pin turn, is it weak? (0.20 got weaker on plate 11.)
+- 82: does it scratch over the post's rest?
+
+| Strip | Destroyed | Force, notes |
+| --- | --- | --- |
+| 78 | / 8 | |
+| 79 | / 8 | |
+| 80 | / 8 | |
+| 81 | / 8 | |
+| 82 | / 8 | |
+
 ## Old Fusion 360 version
 
 Most of the old prototypes have fused arms too (0.2 mm of air above and below), in a few one or both arms move.

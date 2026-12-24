@@ -6,6 +6,7 @@
     SnapTestBlock("M", version="22")             one block with five sockets: 90, 45, 0, -45 and -90. Marked "22"
     test_pair("M", 45, "22", arm_l=3)            socket and pin, turned the way they're printed, side by side
     test_pair("M", None, "22")                   the block and three pins, marked "22"
+    test_pair("M", 90, "74", strip=(0, 0.1))     a strip of sockets opening up, a plate with two pins for every two of them
     test_plate(RELEASE)                          release 1.0 to try: M and L blocks, two pins each (tools/try_plate.py)
 
 Besides values, some special bodies:
@@ -14,6 +15,10 @@ Besides values, some special bodies:
     double=True     two sockets and two loose double pins. tilt=90: both lying, 0: both standing, (90, 0): one each
     tilt=45         the pin printed tilted, 90 = lying on a flat side (pins only: the socket is the normal one)
     pin=False       the socket alone: use a pin of the same version
+    strip=(0, 0.1)  many sockets in one strip (beta 90 only). Each number: two sockets and a plate with two pins, which
+                    are twice that further apart than the sockets: each pin is held so far off its socket's middle
+    raised=0.05     the strip so much higher: its sockets no longer start on a whole layer
+    cone=1.2        a strip's pins with a pointier tip: a cone from the head to this radius (see _pointed)
     old=True        the old Fusion socket or pin (needs reference/, not in git). beta 0 = "horizontal", 90 = "vertical"
 
 THE TEST PLATE: the TESTS list. One row = one printed pair, or a block (beta None). Give every set of values its
@@ -303,6 +308,84 @@ class SnapTestBlock(BasePartObject):
         return all(a.distance_to(b) >= WALL for i, a in enumerate(placed) for b in placed[i + 1 :])
 
 
+STRIP_PITCH = 9.0  # between the sockets of a strip
+
+
+class SnapTestStrip(BasePartObject):
+    """`count` sockets opening up (beta 90) in a row along X, the way their arms bend, as printed: on z = 0, the
+    mating face on top. The face lies on a whole layer, `raised` above it with that. Marked with the version, at the back.
+    """
+
+    def __init__(
+        self,
+        variant: str | SnapParams = "M",
+        count: int = 8,
+        version: str = "22",
+        *,
+        raised: float = 0.0,
+        rotation: RotationLike = (0, 0, 0),
+        align: Align | tuple[Align, Align, Align] | None = None,
+        mode: Mode = Mode.ADD,
+        **overrides: float,
+    ):
+        negative = SnapSocketNegative(variant, 90, mode=Mode.ADD, **overrides)
+        bb, layer = negative.bounding_box(), snapshroom.LAYER
+        if bb.size.X + WALL > STRIP_PITCH:
+            raise ValueError(f"test strip: a socket {bb.size.X:.2f} wide needs more than {STRIP_PITCH} from one to the next")
+        high = ceil((bb.max.Z + WALL) / layer - 1e-6) * layer + raised
+        low, back, side = bb.min.Y - WALL, bb.max.Y + WALL, (count * STRIP_PITCH) / 2
+        body = extrude(chamfer((Pos(0, (low + back) / 2) * Rectangle(2 * side, back - low)).vertices(), 0.8), amount=high)
+        text = _marking(version, 2 * side - 2.4, high - 1.6)
+        body -= extrude(Plane((0, back, high / 2), x_dir=(-1, 0, 0), z_dir=(0, 1, 0)) * text, amount=-ENGRAVE)
+        body -= [Pos((i - (count - 1) / 2) * STRIP_PITCH, 0, high) * print_location(90) * negative for i in range(count)]
+
+        super().__init__(part=body, rotation=rotation, align=align, mode=mode)
+        self.p, self.width = negative.p, (low, back)
+        self.label, self.color = f"strip {version}", Color("steelblue")
+
+
+def _pointed(pin: SnapPin, edge: float) -> Part:
+    """The pin with a straight cone from the head's end down to the radius `edge`, where it meets its round tip again.
+    Only takes away from the tip: it fits every socket the pin fits. Steeper where it first touches the teeth, so it
+    pushes the arms aside more and down less."""
+    p, q = pin.p, pin.p.profile()
+    if not p.tip_flat_r < edge < p.nose_r:
+        raise ValueError(f"pointed pin: cone {edge} must be between the tip's flat end {p.tip_flat_r:.2f} and the teeth {p.nose_r:.2f}")
+    end = q.z_dome + (q.z_tip - q.z_dome) * (1 - ((edge - p.tip_flat_r) / (p.head_r - p.tip_flat_r)) ** 2) ** 0.5
+    out = p.head_r + 1
+    return pin - revolve(Plane.XZ * Polygon((p.head_r, q.z_dome), (edge, end), (out, end), (out, q.z_dome), align=None), Axis.Z)
+
+
+class SnapTestPins(BasePartObject):
+    """Two pins on a plate for a SnapTestStrip, each `off` further out than its socket's middle, as printed. The plate
+    sticks out 2.5 beyond the strip at the front and back, to pull on. Marked underneath: version, and `off` in tenths of a mm (not when it's 0). cone: see _pointed.
+    """
+
+    def __init__(
+        self,
+        variant: str | SnapParams = "M",
+        off: float = 0.0,
+        version: str = "22",
+        *,
+        cone: float = 0.0,
+        rotation: RotationLike = (0, 0, 0),
+        align: Align | tuple[Align, Align, Align] | None = None,
+        mode: Mode = Mode.ADD,
+        **overrides: float,
+    ):
+        pin, bb = SnapPin(variant, mode=Mode.ADD, **overrides), SnapSocketNegative(variant, 90, mode=Mode.ADD, **overrides).bounding_box()
+        low, high, width = bb.min.Y - WALL - 2.5, bb.max.Y + WALL + 2.5, 2 * STRIP_PITCH - 1
+        body = extrude(chamfer((Pos(0, (low + high) / 2) * Rectangle(width, high - low)).vertices(), 0.8), amount=WING_T)
+        p, pin = pin.p, _pointed(pin, cone) if cone else pin
+        body += [Pos(x, 0, WING_T) * pin for x in (-STRIP_PITCH / 2 - off, STRIP_PITCH / 2 + off)]
+        text = _marking(f"{version} {off * 10:.0f}" if off else version, width - 2.4, high - low - 1.6)
+        body -= extrude(Plane((0, (low + high) / 2, 0), x_dir=(-1, 0, 0), z_dir=(0, 0, -1)) * text, amount=-ENGRAVE)
+
+        super().__init__(part=body, rotation=rotation, align=align, mode=mode)
+        self.p, self.off = p, off
+        self.label, self.color = f"pins {version} {off * 10:.0f}", Color("orange")
+
+
 def _standing_length(beta: float, y: tuple, z: tuple) -> float:
     """The smallest y max (printing direction) with the center of mass 2 mm inside the bottom."""
     lean = Rot(Z=-90 - beta) * Pos(0, -50) * Rectangle(400, 100)  # what the mating face cuts off, side view (y, z)
@@ -348,6 +431,14 @@ def test_pair(variant: str | SnapParams, beta: float | None, version: str, x: fl
             pins.append(Pos(right + (i % columns) * (size.X + 2) + size.X / 2, y + ((rows - 1) / 2 - i // columns) * (size.Y + 2)) * pin)
         return [block, *pins]
     overrides = dict(overrides)
+    if offs := overrides.pop("strip", None):  # the strip, and in front of it its pins
+        if beta != 90:
+            raise ValueError(f"test strip: only for sockets opening up (beta 90), not {beta:g}")
+        raised, cone = overrides.pop("raised", 0.0), overrides.pop("cone", 0.0)
+        strip = _on_bed(SnapTestStrip(variant, 2 * len(offs), version, raised=raised, **overrides), Location(), x, y)
+        pins = _in_a_row([_on_bed(SnapTestPins(variant, off, version, cone=cone, **overrides), Location()) for off in offs], gap=2.0)
+        box, deep = strip.bounding_box(), max(pin.bounding_box().max.Y for pin in pins)
+        return [strip, *[Pos(box.min.X, box.min.Y - 3 - deep) * pin for pin in pins]]
     tilt, double, with_pin = overrides.pop("tilt", 0), overrides.pop("double", False), overrides.pop("pin", True)
     if double:  # tilt: one for both pins, or one each: (90, 0) = one lying, one standing
         socket = _on_bed(SnapTestSocket(variant, beta, version, **overrides), print_location(beta))
@@ -372,18 +463,15 @@ DOWEL = dict(shaft_l=6.0, double=True, tilt=(90, 0))  # two sockets, a double do
 POST = dict(post=0.8)  # a post under the arm's end instead of the bridge to the wall, as wide as the arm (two lines)
 POST_IN = dict(post=0.4)  # ... under its inner line only: the arm bends away from it
 PLA = dict(pla=True)  # printed in PLA: on a plate of its own
+EIGHT = (0, 0, 0, 0)  # a strip of eight sockets, their pins on the middle
+WORST = dict(strip=EIGHT, gap_side=0.85)  # 75's socket (plate 14): 6 of 8 destroyed. What helps shows best here
 TESTS: list[tuple[str, str, float | None, dict]] = [  # beta None: a block with all five
-    # release check for 1.0: M and L medium, the table as on 61 and 62. Angles never printed: 60 and 75 (opening
-    # up), -60 (the flattest face that prints down; -75 needs support under the face)
-    *[(version, size, beta, {}) for version, size in (("68", "M"), ("69", "L")) for beta in (60, 75, -60)],
-    # ... and in PLA (its own plate): 61 and 62 again
-    ("70", "M", None, PLA),
-    ("71", "L", None, PLA),
-    # experimental: S with more preload at ±90 (60 was too weak there, 63 with 0.2 fine)
-    ("72", "S", None, dict(preload90=0.2)),
-    # MF gentler at +90 (64 broke at the first push in 2 of 3 with 0.3): 0.25 as M medium, three first pushes
-    ("73", "MF", 90, dict(preload90=0.25)),
-    *[("73", "MF", 90, dict(preload90=0.25) | ALONE)] * 2,
+    # M at 90, the first push (plate 14: a wider slot is worse, less preload better, the pin's offset doesn't matter)
+    ("78", "M", 90, dict(strip=EIGHT, preload90=0.2)),  # the slot 0.60: the socket of plates 8 to 11, the released pin
+    ("79", "M", 90, dict(strip=EIGHT, preload90=0.2, cone=1.2)),  # ... with a pointier pin
+    ("80", "M", 90, WORST),  # 75 again: the reference on this plate
+    ("81", "M", 90, WORST | dict(cone=1.2)),  # ... with a pointier pin
+    ("82", "M", 90, WORST | POST_IN),  # ... with a post under the arm's end instead of the bridge
 ]
 
 # Release 1.0 to try out (tools/try_plate.py): M and L, each a block with the five angles and two pins. Marked

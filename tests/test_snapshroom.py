@@ -300,6 +300,21 @@ def test_test_bodies(version, size, beta, overrides):
             assert all(area <= allowed for _, area in islands(body, layer, first=first))
 
 
+def test_strip():
+    """A strip's face is `raised` above a whole layer, and its pins are `off` further out than the sockets' middles."""
+    strip, *plates = bodies.test_pair("M", 90, "74", strip=(0, 0.1), raised=0.05)
+    assert strip.bounding_box().size.Z == pytest.approx(5.05, abs=1e-3) and len(plates) == 2
+    for plate, off in zip(plates, (0, 0.1)):
+        tips = [f.center().X for f in plate.faces() if f.normal_at().Z > 0.99 and f.center().Z > 5]
+        assert max(tips) - min(tips) == pytest.approx(bodies.STRIP_PITCH + 2 * off, abs=1e-3)
+    pin = SnapPin("M", mode=Mode.PRIVATE)
+    pointed = bodies._pointed(pin, 1.2)  # only its tip is smaller: it fits every socket the pin fits
+    assert pointed.is_valid and len(pointed.solids()) == 1 and 0 < pin.volume - pointed.volume < 0.1 * pin.volume
+    assert pointed.bounding_box().size.Z == pytest.approx(pin.bounding_box().size.Z, abs=1e-3)
+    with pytest.raises(ValueError, match="only for sockets opening up"):
+        bodies.test_pair("M", 0, "74", strip=(0,))
+
+
 def test_notices_a_missing_bridge(monkeypatch):
     """Without its bridge, the arm's free end starts in mid-air. (At 90 the whole arm still hangs on its root,
     so the root is cut here as well.)"""

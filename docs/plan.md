@@ -2,7 +2,17 @@
 
 Where we are (Dec 16, 2026): **release 1.0 is decided: M and L medium, PETG, every `beta`** (printed at 0, ±45, 60, 75, -60, ±90: plates 12 and 13, all work great). PLA broke (70, 71): 1.0 says PETG or as stiff. The geometry is frozen (`tests/test_frozen.py`). **Renamed SnapShroom** (Dec 16): module `snapshroom`, classes unchanged. The README is rewritten for users, with four pictures drawn from the code (`tools/figures.py`), and a plate to try the release (`tools/try_plate.py`). License: Apache-2.0 (Dec 16). Waiting for the user: photos, renaming the GitHub repository and folder, the version and the tag. Results and reasons: [test_prints.md](test_prints.md).
 
-## Now: release 1.0 (the user, Dec 15, 2026)
+## Now: M at 90, the first push (plate 15, Dec 23, 2026)
+
+In ReThink's first full print three M sockets at 90 failed at the first push, and most of the E480's hooks. **Plate 14 (74–77) printed: the release socket has too little margin there (1 of 8 failed), a slot of 0.85 makes it worse (6 of 8), `preload90` 0.20 helps (1 of 8 even with that slot), the pin's offset hardly matters, a quarter layer off isn't settled (3 of 8).** So the first guess, the slot too narrow for a held pin, was wrong.
+
+**Plate 15 (78–82) is exported, the user prints it:** 78 the socket of plates 8 to 11 (0.20, slot 0.60), 79 the same with a pointier pin, and on 75's bad socket: 80 as it was, 81 the pointier pin, 82 the post instead of the bridge. The table and the frozen geometry are unchanged. How to read it: [test_prints.md](test_prints.md), plate 15.
+
+After it, with the user's yes: M's `preload90` back to 0.20 and / or the pointier tip as 1.1 (it fits all printed sockets), then the winner a quarter layer up, and L. Until then for ReThink: `SOCKET_UP`'s slot 0.85 is probably a mistake, `preload90` 0.20 with the table's slot (0.60) is the better guess.
+
+Waits: longer arms at 90 (`arm_l90`: softer, the same twist), the peg tool (sockets pushed in one at a time or before held better).
+
+## Done: release 1.0 (the user, Dec 15, 2026)
 
 A first version other projects can use. **Finished in 1.0: `"M"` and `"L"`, medium, PETG** (the table as printed on 61, 62, 68, 69), with `SnapPin`, `SnapSocketNegative`, `SnapSocket`, `snapfit()`, `mate_location()`, `print_location()`. **Experimental** (in the code, marked as such): S, the strong rows MF/LF, `post`, `SnapDoublePin`, the dowel (`shaft_l`).
 
