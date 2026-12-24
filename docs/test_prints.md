@@ -872,6 +872,8 @@ Estimated, for the arm on the side the pin is off to (0 / 0.1 / 0.2 off): it ben
 
 From 75 on both pins were pushed in at the same time.
 
+**Corrected by plate 15:** the two comparisons below (slot, preload) didn't repeat. Read "All plates together" below instead.
+
 Destroyed: 74 1 of 8, 75 6 of 8, 76 1 of 8, 77 3 of 8. By the pin's offset, all strips together: 3 of 10 at 0, 7 of 16 at 0.1, 1 of 6 at 0.2.
 
 **What we learned**
@@ -883,7 +885,7 @@ Destroyed: 74 1 of 8, 75 6 of 8, 76 1 of 8, 77 3 of 8. By the pin's offset, all 
 - **M at 90 in release 1.0 has too little margin:** on plates 12 and 13 there were only a few of them. 74 itself lost one of eight, and three of its pairs weren't clean first pushes (one pin at a time, or pushed in before). Pushed in one at a time seems easier.
 - **Where it probably goes wrong** (estimated, not proven): in the first tenth of a millimetre. There the pin's round tip touches the tooth about 45° flat, so with friction it presses the arm down about twice as hard as aside, and the bridge still holds the arm's lower edge at the wall. If the bridge takes 3 N to let go (a guess), the tipping about doubles. A cone of about 30° from the axis presses down as much as aside, and the bridge then adds nothing to the worst moment.
 
-## Plate 15: M at 90, the first push: a pointier pin, the post, 78–82 (exported Dec 23, 2026)
+## Plate 15: M at 90, the first push: a pointier pin, the post, 78–82 (exported Dec 23, 2026; results from Dec 24)
 
 One file in `out/`: `test_plate_78-82` (PETG, 25 bodies, 74 × 134 mm, 23 cm³). Print as it lies, **without supports**, in 0.2 mm layers. Checked in the sliced plate (OrcaSlicer, the user's process with supports off, PETG HF: about 25 g, 2 h 15 min): every arm's first layer is part of a wall path of 10 mm or more. 82's posts print as one short line (0.4 long) in each of the three layers under the arm, all 16 of them.
 
@@ -910,13 +912,71 @@ Strips as on plate 14, all on whole layers, all pins on the socket's middle (the
 - 78 against 79: which has none? After 30 clicks: does the pin turn, is it weak? (0.20 got weaker on plate 11.)
 - 82: does it scratch over the post's rest?
 
-| Strip | Destroyed | Force, notes |
+| Strip | Destroyed | Notes |
 | --- | --- | --- |
-| 78 | / 8 | |
-| 79 | / 8 | |
-| 80 | / 8 | |
-| 81 | / 8 | |
-| 82 | / 8 | |
+| 78 (0.20 / 0.60) | **5 of 8** | |
+| 79 (0.20 / 0.60, pointier pin) | **5 of 8** | the other three barely work |
+| 80 (as 75) | 2 of 8 | 75 itself: 6 of 8 |
+| 81 (as 75, pointier pin) | **7 of 8** | |
+| 82 (as 75, post 0.4) | 1 of 8 | |
+
+**What we learned**
+
+- **Slot and preload don't decide it; plate 14's two conclusions were chance.** 75 and 80 are the same part and lost 6 and 2 of 8. Released pin and bridge, both plates together: 18 of 48 destroyed. By slot: 9 of 24 at 0.85 (75, 76, 80), 9 of 24 at the table's (74, 77, 78). By preload: 6 of 16 with 0.20, 12 of 32 with 0.25. The same rate each time, 3 in 8.
+- **Eight sockets a strip are too few** for differences like these, and a whole strip can come out good or bad: the six strips spread a bit more than one common rate would (about 1 in 20 by chance). What's compared must sit on the same strip.
+- **The pointier pin is no help, probably worse:** 12 of 16 against 7 of 16 with the released pin on the same sockets (1 in 7 by chance; against all 48, 1 in 50). Dropped. The idea behind it (the round tip presses down at the start) predicted the opposite.
+- **The post is the only idea still standing, and not proven:** 1 of 8 here, and 66 and 67 worked at 90 on plate 12: 1 of 10 against 18 of 48 (about 1 in 7 by chance). Its reference 80 failed only twice, so this plate alone says nothing about it.
+- **Why did M at 90 work before?** Not because of single pins, as first written here: the slicer changed. See the next section.
+
+## All plates together: sockets at 90 (Dec 24, 2026)
+
+Every socket pushed at 90 in PETG, plates 3 to 15 and the ReThink prints, against what could explain it. "Destroyed" = at the first push.
+
+| Group | Destroyed |
+| --- | --- |
+| Plates 3 to 5, the pin first touches the tooth 0.19 or less below the arm's upper edge | nearly all (only K worked) |
+| Plates 4 to 8, first touch 0.26 to 0.60, the old hard first push (20 N) | 6 of 22 |
+| Plates 8 to 13, the gentler first push (S, M, L medium, bridge) | **1 of 35** |
+| ReThink's control board crop, Dec 15 (the CB bar's two pins, the top panel) | **0 of 3** |
+| ReThink's T420 case, Dec 22 (two of its three failures are the joints of that crop) | **3 of 7** |
+| ReThink's E480 hooks, Dec 23, one pin each | "most" |
+| Plates 14 and 15, released pin and bridge | **18 of 48** |
+
+At 0, ±45 and -90 no PETG socket has been destroyed since plate 8.
+
+**What changed between the good and the bad prints is the slicer.** Read from the saved projects: plates 1 to 13 and the Dec 15 crop were sliced with the usual slicer, the T420 case, the hooks and plates 14 and 15 with the wave-overhangs fork (2.4.0-dev). 1 of 38 against 21 of 55 (by chance less than 1 in 10 000; only M: 1 of 19 against 21 of 55, 1 in 130). The fork's preset for Bambu PETG Basic on the H2D is older: **overhang fan 90 %, the usual slicer's 50 %** (Bambu changed it later). Its process also has "slow down for curled perimeters" on.
+
+The same socket (strip 74) sliced with both: the same paths, widths and layer times. The fan in the arm's layers (average over the outer walls, strip 5.0 high, the arm from 2.2 to 4.2):
+
+| Layer | Usual slicer | Fork, as printed | Fork with fan 50 and curled off |
+| --- | --- | --- | --- |
+| 2.4 (the bridge) | 50 % | 90 % | 50 % |
+| 2.8 | 21 % | 40 % | 21 % |
+| 3.0 | 29 % | 46 % | 29 % |
+| 3.2 | 29 % | 64 % | 29 % |
+| 3.4 | 29 % | 72 % | 29 % |
+| 3.6 | 20 % | 66 % | 20 % |
+| 3.8 | 20 % | 43 % | 20 % |
+| 4.0, 4.2 | 20 % | 21 % | 20 % |
+
+Both settings count: with only "slow down for curled perimeters" off, layers 3.0 to 3.4 still get 40 % and the bridge 90 %. With it on, the slicer takes more of the wall for an overhang and gives it the overhang fan. Waves on or off: the arms' paths, speeds and fan stay the same (only the plates' lowest five layers change). Speeds in the arm are alike in both slicers: the bridge 10 mm/s, the walls 130 to 200.
+
+**Why it would hit 90 alone** (fits, not proven): more fan, less bond between PETG's layers. The layers with the most extra fan are those where the tooth grows out of the arm. At 90 the pin pushes across the layers there; at 0 it pushes along them, and the hooks at 0 from the same fork work.
+
+**The other explanations, checked against all of it:**
+
+| Explanation | Fits? |
+| --- | --- |
+| Where the pin first touches the tooth | yes, plates 3 to 7; solved since plate 8 |
+| How hard the first push is | yes, plates 7 and 8 (6 of 22 against 1 of 35); solved |
+| Slot, `preload90`, the pin's offset | no: the same 3 in 8 whatever the value |
+| Pointier pin | no |
+| Two pins at once | no: the crop's bar went in with two, the E480's hooks failed with one |
+| A quarter layer off | open, not needed: 74 to 76 and 78 to 80 are on whole layers and fail too |
+| The post | open, not needed if the fan is it |
+| The slicer's fan | yes, everything since Dec 15 |
+
+**What isn't known:** nothing was printed with only the fan changed. The filament is unlikely: the same spool, kept at 5 to 10 % humidity in the AMS 2 Pro (the user, Dec 24). Left: something else in the printer since Dec 15 (the nozzle's wear, the fork's older start G-code). And it's the settings as saved in the projects.
 
 ## Old Fusion 360 version
 
