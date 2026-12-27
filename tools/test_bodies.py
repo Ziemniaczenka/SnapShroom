@@ -20,7 +20,7 @@ Besides values, some special bodies:
     raised=0.05     the strip so much higher: its sockets no longer start on a whole layer
     cone=1.2        a strip's pins with a pointier tip: a cone from the head to this radius (see _pointed)
     tool=True       beside a strip: a SnapTestTool, to open its sockets before the pins go in
-    old_fan=True    a strip to be printed with the slicer settings that broke the arms (OLD_FAN). Marked "BAD"
+    bad=True        a strip to be printed with the slicer settings suspected of breaking the arms (BAD). Marked "BAD"
     old=True        the old Fusion socket or pin (needs reference/, not in git). beta 0 = "horizontal", 90 = "vertical"
 
 THE TEST PLATE: the TESTS list. One row = one printed pair, or a block (beta None). Give every set of values its
@@ -487,8 +487,8 @@ def test_pair(variant: str | SnapParams, beta: float | None, version: str, x: fl
         if beta != 90:
             raise ValueError(f"test strip: only for sockets opening up (beta 90), not {beta:g}")
         raised, cone = overrides.pop("raised", 0.0), overrides.pop("cone", 0.0)
-        tool, old_fan = overrides.pop("tool", False), overrides.pop("old_fan", False)
-        strip = _on_bed(SnapTestStrip(variant, 2 * len(offs), version + " BAD" * old_fan, raised=raised, **overrides), Location(), x, y)
+        tool, bad = overrides.pop("tool", False), overrides.pop("bad", False)
+        strip = _on_bed(SnapTestStrip(variant, 2 * len(offs), version + " BAD" * bad, raised=raised, **overrides), Location(), x, y)
         pins = _in_a_row([_on_bed(SnapTestPins(variant, off, version, cone=cone, **overrides), Location()) for off in offs], gap=2.0)
         box, deep = strip.bounding_box(), max(pin.bounding_box().max.Y for pin in pins)
         pins = [Pos(box.min.X, box.min.Y - 3 - deep) * pin for pin in pins]
@@ -522,15 +522,14 @@ POST_IN = dict(post=0.4)  # ... under its inner line only: the arm bends away fr
 PLA = dict(pla=True)  # printed in PLA: on a plate of its own
 EIGHT = (0, 0, 0, 0)  # a strip of eight sockets, their pins on the middle
 WORST = dict(strip=EIGHT, gap_side=0.85)  # 75's socket (plate 14): 6 of 8 destroyed. What helps shows best here
-OLD_FAN = dict(old_fan=True)  # to print with the wave fork's old settings: overhang fan 90 %, "slow down for curled perimeters" on
+BAD = dict(bad=True)  # to print with the slicer setting under suspicion: overhang walls with 10 % more plastic (`overhang_flow_ratio` 1.1)
 TESTS: list[tuple[str, str, float | None, dict]] = [  # beta None: a block with all five
-    # M at 90: is it the slicer's overhang fan? The two sockets that lost the most (75 and 78: 11 of 16), printed with
-    # the fan at 50 % and at 90 %, on one plate. And the tool, on the bad ones
-    ("83", "M", 90, WORST),  # 75 again
-    ("84", "M", 90, dict(strip=EIGHT, preload90=0.2)),  # 78 again
-    ("85", "M", 90, WORST | OLD_FAN),  # 83's socket
-    ("86", "M", 90, dict(strip=EIGHT, preload90=0.2) | OLD_FAN),  # 84's socket
-    ("87", "M", 90, WORST | OLD_FAN | dict(tool=True)),  # 85's socket, opened with the tool first
+    # M at 90: is it the overhang walls' flow? The arm's first layer is one, and so are its bridges to the wall. Every
+    # print that lost arms had 1.1 there. All on one plate from the usual slicer, only 89 and 91 with 1.1 (set per object)
+    ("88", "M", 90, WORST),  # 83's socket: 13 of 22 destroyed with 1.1
+    ("89", "M", 90, WORST | BAD),
+    ("90", "M", 90, dict(strip=EIGHT)),  # the release's socket, as in the ReThink cases: 4 of 16 (74, 77)
+    ("91", "M", 90, dict(strip=EIGHT) | BAD),
 ]
 
 # Release 1.0 to try out (tools/try_plate.py): M and L, each a block with the five angles and two pins. Marked

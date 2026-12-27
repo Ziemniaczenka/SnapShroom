@@ -1026,6 +1026,31 @@ Also note at which end of the tool an arm fails, if one does.
 - **83 against 84 says little:** about 1 in 20 by chance, and 84's socket lost 5 of 8 on plate 15 (78). Every print with these two sockets together: 13 of 22 (75, 80, 83) against 5 of 12 (78, 84), which is easily chance.
 - **The release's own socket (0.25 / 0.65) wasn't on this plate.**
 
+## Plate 17: is it the overhang walls' flow? 88–91 (exported Dec 27, 2026, not printed yet)
+
+**Found by comparing every setting of the saved projects:** the user's 0.2 mm process presets have `overhang_flow_ratio` 1.1 (with `set_other_flow_ratios` on), the preset of the good plates 1.0. Every project with destroyed sockets has 1.1, also the one with plate 16's strips (fan 50 %). In the G-code (strip 83, the fork, 1.1 against 1.0) one layer of the arm changes: its first one, at 2.4, whose walls are also the bridges to the wall. 0.0821 mm³ per mm instead of 0.0746: exactly 10 % more.
+
+**Why it could break arms at 90** (fits, not proven): thicker bridges hold the arm's lower edge harder at the first push. It would explain why the tool helps (it breaks them gently) and why the post did better (82: 1 of 8, no bridge). Against it, weakly: ReThink's crop of Dec 15 lost 0 of 3, and its project (`T420_test.3mf`, saved Dec 17) has 1.1.
+
+`out/plate_2026-12-27_orca.3mf`: a project for the **usual OrcaSlicer** (2.5.2), with the settings of plates 12 and 13. 3 h 33 min, 53 g, PETG only. Also on it: Kumicase's keys, pegs and hook, four of ReThink's folding legs, two molds. (`test_plate_88-91.3mf` and `.step`: the bare strips, without settings.)
+
+| Strip | Socket at 90: `preload90` / slot | Overhang walls' flow |
+| --- | --- | --- |
+| 88 | 0.25 / 0.85, as 83 | 1.0 |
+| 89 BAD | the same | 1.1 |
+| 90 | the release's, 0.25 / 0.65 | 1.0 |
+| 91 BAD | the same | 1.1 |
+
+**How to test:** a fresh pin plate for every pair, both pins at once, straight down, **no tool**.
+
+| Result | Then |
+| --- | --- |
+| 88 and 90: 0 or 1 of 16 destroyed; 89 and 91: 4 or more | it's the flow. Overhang flow 1.0 in the presets, a line in the README |
+| All good | not the flow alone: something else in the fork |
+| All bad | the printer changed since Dec 15 (nozzle, start G-code) |
+
+**The setting must be on the object:** given to a part inside it, or in the project without the slicer's own list of changed settings, OrcaSlicer 2.5.2 ignores it without a word. Checked in the G-code of this plate.
+
 ## Old Fusion 360 version
 
 Most of the old prototypes have fused arms too (0.2 mm of air above and below), in a few one or both arms move.

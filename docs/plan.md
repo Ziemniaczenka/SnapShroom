@@ -9,9 +9,9 @@ Where we are (Dec 16, 2026): **release 1.0 is decided: M and L medium, PETG, eve
 - **Until it's solved: open every socket at 90 with the tool first,** end 1 in and out, end 2 in and out. That includes the ReThink cases' sockets.
 - Plate 2 (85 to 87, the bad settings) is no longer needed: its question is answered.
 
-**Proposed, not agreed:**
-1. One strip with the release's socket (0.25 / 0.65) and the same strip with the post, once from the usual slicer and once from the fork, on the same day. It separates the slicer from the printer, and tests the post at the same time.
-2. The tool as a part of its own (now only `SnapTestTool` in `tools/test_bodies.py`), in the release files here and in ReThink's.
+**Plate 17, built (Dec 27): is it the overhang walls' flow?** The user's 0.2 mm presets have `overhang_flow_ratio` 1.1, the good plates had 1.0: 10 % more plastic in the arm's first layer and its bridges. Strips 88 to 91 from the usual slicer, two with 1.0 and two with 1.1, on one plate: `out/plate_2026-12-27_orca.3mf`. How to read it: [test_prints.md](test_prints.md), "Plate 17". The user prints it.
+
+The tool is a part of its own in ReThink since Dec 27 (`rethink_case/socket_tool.py`). Proposed, not agreed: in the next release here too.
 
 Before that, from Dec 24: sockets at 90 from the usual slicer since plate 8, 1 of 38 destroyed; from the wave-overhangs fork (the T420 case, plates 14 and 15) 21 of 55, whatever the slot, preload or offset. Table: [test_prints.md](test_prints.md), "All plates together".
 

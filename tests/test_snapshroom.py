@@ -335,9 +335,9 @@ def test_tool():
         bodies.SnapTestTool("M", part=1.0)
 
 
-def test_old_fan_marking():
-    strip, *_ = bodies.test_pair("M", 90, "85", strip=(0,), old_fan=True)
-    assert strip.label == "strip 85 BAD"  # its name in the slicer: which bodies get the old settings
+def test_bad_marking():
+    strip, *_ = bodies.test_pair("M", 90, "85", strip=(0,), bad=True)
+    assert strip.label == "strip 85 BAD"  # its name in the slicer: which bodies get the bad settings
 
 
 def test_notices_a_missing_bridge(monkeypatch):
