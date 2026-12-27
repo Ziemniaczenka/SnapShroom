@@ -19,6 +19,8 @@ Besides values, some special bodies:
                     are twice that further apart than the sockets: each pin is held so far off its socket's middle
     raised=0.05     the strip so much higher: its sockets no longer start on a whole layer
     cone=1.2        a strip's pins with a pointier tip: a cone from the head to this radius (see _pointed)
+    tool=True       beside a strip: a SnapTestTool, to open its sockets before the pins go in
+    old_fan=True    a strip to be printed with the slicer settings that broke the arms (OLD_FAN). Marked "BAD"
     old=True        the old Fusion socket or pin (needs reference/, not in git). beta 0 = "horizontal", 90 = "vertical"
 
 THE TEST PLATE: the TESTS list. One row = one printed pair, or a block (beta None). Give every set of values its
@@ -386,6 +388,56 @@ class SnapTestPins(BasePartObject):
         self.label, self.color = f"pins {version} {off * 10:.0f}", Color("orange")
 
 
+class SnapTestTool(BasePartObject):
+    """Opens a socket in two steps, like a set of taps (the user's idea, Dec 24, 2026). As printed: lying, along X.
+
+    End 1 (-X): a slim wedge without a head. It bends the arms `part` of the whole way, breaks their bridges off the
+    wall, and comes out again by itself. End 2 (+X): the released pin, for the first click. Both go in up to the
+    stem's shoulder. Held so that its wide side lies along the way the arms bend (along the strip): the flat side it
+    prints on must not face an arm. Joints "1" and "2": as a pin's "mate".
+    """
+
+    STEM = (6.4, 14.0)  # width, length: reaches into a bar's pocket
+    HANDLE = (14.0, 26.0)
+    HIGH = 4.6
+    WEDGE_TIP = 1.0  # radius at the wedge's end. Its flat side is as far off its axis, so it lies on the bed all along
+
+    def __init__(
+        self,
+        variant: str | SnapParams = "M",
+        *,
+        part: float = 0.5,
+        rotation: RotationLike = (0, 0, 0),
+        align: Align | tuple[Align, Align, Align] | None = None,
+        mode: Mode = Mode.ADD,
+        **overrides: float,
+    ):
+        pin = SnapPin(variant, mode=Mode.PRIVATE, **overrides)
+        p, tip = pin.p, pin.p.profile().z_tip
+        nose = p.neck_d / 2 + p.tooth_gap - p.preload90  # the teeth at 90, without a pin
+        r = nose + part * (p.head_r - nose)
+        if not self.WEDGE_TIP < r < p.head_r:
+            raise ValueError(f"test tool: end 1 with radius {r:.2f} must be between its tip {self.WEDGE_TIP} and the head {p.head_r:.2f}")
+        wedge = revolve(Plane.XZ * Polygon((0, 0), (r, 0), (r, p.neck_z), (self.WEDGE_TIP, tip - 0.2), (self.WEDGE_TIP - 0.2, tip), (0, tip), align=None), Axis.Z)
+        (stem_w, stem_l), (handle_w, handle_l) = self.STEM, self.HANDLE
+        end = handle_l / 2 + stem_l
+        grip = chamfer(Rectangle(handle_l, handle_w).vertices(), (handle_w - stem_w) / 2 - 0.01)
+        body = extrude(grip + Rectangle(2 * end, stem_w), amount=self.HIGH)
+        flats = {1: -self.WEDGE_TIP, 2: snapshroom.lying_bed(p)}
+        ends = {1: Plane((-end, 0, -flats[1]), x_dir=(0, -1, 0), z_dir=(-1, 0, 0)), 2: Plane((end, 0, -flats[2]), x_dir=(0, 1, 0), z_dir=(1, 0, 0))}
+        for number, shape in ((1, wedge), (2, pin)):
+            above = Pos(0, flats[number] + 50, 0) * Box(100, 100, 100)
+            body += ends[number].location * (Part() + (shape & above))
+            text = _marking(str(number), 6, 6)
+            body -= extrude(Pos((-1 if number == 1 else 1) * (handle_l / 2 - 5), 0, self.HIGH) * text, amount=-ENGRAVE)
+
+        super().__init__(part=body, rotation=rotation, align=align, mode=mode)
+        self.p, self.wedge_r = p, r
+        self.label, self.color = "tool", Color("firebrick")
+        for number, plane in ends.items():
+            RigidJoint(str(number), self, plane.location)
+
+
 def _standing_length(beta: float, y: tuple, z: tuple) -> float:
     """The smallest y max (printing direction) with the center of mass 2 mm inside the bottom."""
     lean = Rot(Z=-90 - beta) * Pos(0, -50) * Rectangle(400, 100)  # what the mating face cuts off, side view (y, z)
@@ -435,10 +487,15 @@ def test_pair(variant: str | SnapParams, beta: float | None, version: str, x: fl
         if beta != 90:
             raise ValueError(f"test strip: only for sockets opening up (beta 90), not {beta:g}")
         raised, cone = overrides.pop("raised", 0.0), overrides.pop("cone", 0.0)
-        strip = _on_bed(SnapTestStrip(variant, 2 * len(offs), version, raised=raised, **overrides), Location(), x, y)
+        tool, old_fan = overrides.pop("tool", False), overrides.pop("old_fan", False)
+        strip = _on_bed(SnapTestStrip(variant, 2 * len(offs), version + " BAD" * old_fan, raised=raised, **overrides), Location(), x, y)
         pins = _in_a_row([_on_bed(SnapTestPins(variant, off, version, cone=cone, **overrides), Location()) for off in offs], gap=2.0)
         box, deep = strip.bounding_box(), max(pin.bounding_box().max.Y for pin in pins)
-        return [strip, *[Pos(box.min.X, box.min.Y - 3 - deep) * pin for pin in pins]]
+        pins = [Pos(box.min.X, box.min.Y - 3 - deep) * pin for pin in pins]
+        if tool:  # in front of the pins
+            front = min(pin.bounding_box().min.Y for pin in pins)
+            pins.append(_on_bed(SnapTestTool(variant), Location(), box.center().X, front - 3 - SnapTestTool.HANDLE[0] / 2))
+        return [strip, *pins]
     tilt, double, with_pin = overrides.pop("tilt", 0), overrides.pop("double", False), overrides.pop("pin", True)
     if double:  # tilt: one for both pins, or one each: (90, 0) = one lying, one standing
         socket = _on_bed(SnapTestSocket(variant, beta, version, **overrides), print_location(beta))
@@ -465,13 +522,15 @@ POST_IN = dict(post=0.4)  # ... under its inner line only: the arm bends away fr
 PLA = dict(pla=True)  # printed in PLA: on a plate of its own
 EIGHT = (0, 0, 0, 0)  # a strip of eight sockets, their pins on the middle
 WORST = dict(strip=EIGHT, gap_side=0.85)  # 75's socket (plate 14): 6 of 8 destroyed. What helps shows best here
+OLD_FAN = dict(old_fan=True)  # to print with the wave fork's old settings: overhang fan 90 %, "slow down for curled perimeters" on
 TESTS: list[tuple[str, str, float | None, dict]] = [  # beta None: a block with all five
-    # M at 90, the first push (plate 14: a wider slot is worse, less preload better, the pin's offset doesn't matter)
-    ("78", "M", 90, dict(strip=EIGHT, preload90=0.2)),  # the slot 0.60: the socket of plates 8 to 11, the released pin
-    ("79", "M", 90, dict(strip=EIGHT, preload90=0.2, cone=1.2)),  # ... with a pointier pin
-    ("80", "M", 90, WORST),  # 75 again: the reference on this plate
-    ("81", "M", 90, WORST | dict(cone=1.2)),  # ... with a pointier pin
-    ("82", "M", 90, WORST | POST_IN),  # ... with a post under the arm's end instead of the bridge
+    # M at 90: is it the slicer's overhang fan? The two sockets that lost the most (75 and 78: 11 of 16), printed with
+    # the fan at 50 % and at 90 %, on one plate. And the tool, on the bad ones
+    ("83", "M", 90, WORST),  # 75 again
+    ("84", "M", 90, dict(strip=EIGHT, preload90=0.2)),  # 78 again
+    ("85", "M", 90, WORST | OLD_FAN),  # 83's socket
+    ("86", "M", 90, dict(strip=EIGHT, preload90=0.2) | OLD_FAN),  # 84's socket
+    ("87", "M", 90, WORST | OLD_FAN | dict(tool=True)),  # 85's socket, opened with the tool first
 ]
 
 # Release 1.0 to try out (tools/try_plate.py): M and L, each a block with the five angles and two pins. Marked

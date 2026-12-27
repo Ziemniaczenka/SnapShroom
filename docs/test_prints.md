@@ -974,9 +974,57 @@ Both settings count: with only "slow down for curled perimeters" off, layers 3.0
 | Two pins at once | no: the crop's bar went in with two, the E480's hooks failed with one |
 | A quarter layer off | open, not needed: 74 to 76 and 78 to 80 are on whole layers and fail too |
 | The post | open, not needed if the fan is it |
-| The slicer's fan | yes, everything since Dec 15 |
+| The slicer's fan | yes, everything since Dec 15; **no since plate 16** (Dec 27): 5 of 10 destroyed with the fan at 50 % |
 
 **What isn't known:** nothing was printed with only the fan changed. The filament is unlikely: the same spool, kept at 5 to 10 % humidity in the AMS 2 Pro (the user, Dec 24). Left: something else in the printer since Dec 15 (the nozzle's wear, the fork's older start G-code). And it's the settings as saved in the projects.
+
+## Plate 16: is it the fan? 83–87 and the two-ended tool (exported Dec 24, 2026; plate 1's results from Dec 27)
+
+**Open `out/test_plate_83-87_orca.3mf` in the wave fork:** a project with two plates, the settings already in it. (`test_plate_83-87.3mf` and `.step` are the bare bodies.) PETG, 0.2 mm layers, no supports.
+
+| Plate | On it | Settings | Sliced |
+| --- | --- | --- | --- |
+| 1 | strips 83 and 84 with their pins, the tool | the user's new ones: overhang fan 50 %, "slow down for curled perimeters" off | 55 min, 12 g |
+| 2 | strips 85, 86, 87, marked BAD, with their pins | as plates 14 and 15 were printed: 90 %, on | 1 h 15 min, 15 g |
+
+| Strip | Socket at 90: `preload90` / slot | How to test |
+| --- | --- | --- |
+| 83, 85 BAD | 0.25 / 0.85, as 75 and 80 | a fresh pin plate, both pins at once |
+| 84, 86 BAD | 0.20 / 0.60, as 78 | the same |
+| 87 BAD | as 85 | the tool first: end 1 in and out, end 2 in and out, in all eight. Then the pin plates, both pins at once |
+
+75 and 78 lost the most on plates 14 and 15 (11 of 16). Good and bad are the same bodies, so only the slicer's settings differ. Fan in the arm's layers from 2.8 to 3.8, as sliced: 20 to 32 % on plate 1, 29 to 73 % on plate 2. The same nozzle for both.
+
+**Two plates, not one with two filaments:** after a filament change the fork gives the new filament the *old* one's fan speed until its next overhang. On one plate the 90 % reached parts of the good strip 84, some pins and the tool. And its automatic choice put the two filaments on different nozzles.
+
+**The tool** (the user's idea: like a set of taps). `SnapTestTool` in `tools/test_bodies.py`, 61 x 14 x 4.6, printed lying. End 1 is a slim wedge without a head: it bends the arms 0.30, half of the 0.60 of the first click, and rises only 18° from the axis (the pin's round tip touches the tooth at about 45°), so it should press the arms down much less. It frees them from their bridges and comes out by itself. End 2 is the released pin. Both go in up to the shoulder. **Hold it with its wide side along the strip** (the way the arms bend): the flat side it was printed on must not face an arm.
+
+**How to read it:**
+
+| Result | Then |
+| --- | --- |
+| 83 and 84: 0 or 1 of 16 destroyed; 85 and 86: 4 or more of 16 | it was the slicer's settings. 1.0 stays; a line in the README: overhang fan at most 50 % for PETG |
+| All four strips good | this print doesn't show it: something else changed since plates 14 and 15 |
+| 83 and 84: 4 or more | not the settings. The printer (nozzle, start G-code), then the post |
+| 87: 0 or 1 of 8, while 85 and 86 fail | the tool saves even bad prints: useful for the case's sockets, and an idea for 2.0 |
+
+Also note at which end of the tool an arm fails, if one does.
+
+**Results (Dec 27, 2026), plate 1 only.** Printed on the E480 case's plate from the wave fork; its saved project has the good settings (overhang fan 50 %, "slow down for curled perimeters" off). Strips 85 to 87 (BAD) are not printed.
+
+| Strip | Pushed straight in: destroyed | Tool first (end 1, end 2): destroyed | Notes |
+| --- | --- | --- | --- |
+| 83 (0.25 / 0.85) | **5 of 6** | 0 of 2 | |
+| 84 (0.20 / 0.60) | 0 of 4 | 0 of 4 | pushed: weaker than the rest; with the tool: a nice strength |
+| Together | **5 of 10** | **0 of 6** | |
+
+**What we learned**
+
+- **It isn't the fan, or not the fan alone.** 5 of 10 destroyed with the good settings, as many as with the bad ones (18 of 48), far from the usual slicer's 1 of 38. No line about the fan in the README.
+- **Still open:** what else differs between the fork and the usual slicer, or what changed in the printer since Dec 15 (the nozzle's wear, start G-code).
+- **The tool looks good, not proven:** 0 of 6 against 5 of 10 (about 1 in 11 by chance). 84's sockets also hold better opened with the tool than pushed straight in.
+- **83 against 84 says little:** about 1 in 20 by chance, and 84's socket lost 5 of 8 on plate 15 (78). Every print with these two sockets together: 13 of 22 (75, 80, 83) against 5 of 12 (78, 84), which is easily chance.
+- **The release's own socket (0.25 / 0.65) wasn't on this plate.**
 
 ## Old Fusion 360 version
 

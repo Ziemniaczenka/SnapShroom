@@ -315,6 +315,31 @@ def test_strip():
         bodies.test_pair("M", 0, "74", strip=(0,))
 
 
+def test_tool():
+    """The two-ended tool: seated like a pin, end 1 bends each arm half as far as end 2, the released pin."""
+    tool = bodies.SnapTestTool("M", mode=Mode.PRIVATE)
+    strip = bodies.SnapTestStrip("M", 1, "85", mode=Mode.PRIVATE)
+    seat, low = Pos(0, 0, strip.bounding_box().max.Z) * bodies.print_location(90), {}
+    for end in "12":
+        placed = seat * tool.joints[end].relative_location.inverse() * Part(tool.wrapped)
+        low[end] = min(v.Z for v in placed.tessellate(0.01)[0])
+        inside = placed & strip
+        assert len(inside.solids()) == 2  # only the two teeth are in its way
+        tooth, lines = inside.solids()[0], [Edge.make_line((-9, 0, 2.7 + 0.05 * i), (9, 0, 2.7 + 0.05 * i)) for i in range(24)]
+        cuts = [line.intersect(tooth) for line in lines]  # along the way the arms bend, through the pin's axis
+        across = max(sum(edge.length for edge in cut.edges()) for cut in cuts if cut)  # the most it pushes a tooth aside
+        # end 1: half of the 0.60 the head bends it on its way in. End 2, clicked in: the preload
+        assert across == pytest.approx({"1": 0.3, "2": 0.25}[end], abs=0.01)
+    assert low["1"] == pytest.approx(low["2"], abs=1e-3)
+    with pytest.raises(ValueError, match="test tool"):
+        bodies.SnapTestTool("M", part=1.0)
+
+
+def test_old_fan_marking():
+    strip, *_ = bodies.test_pair("M", 90, "85", strip=(0,), old_fan=True)
+    assert strip.label == "strip 85 BAD"  # its name in the slicer: which bodies get the old settings
+
+
 def test_notices_a_missing_bridge(monkeypatch):
     """Without its bridge, the arm's free end starts in mid-air. (At 90 the whole arm still hangs on its root,
     so the root is cut here as well.)"""
