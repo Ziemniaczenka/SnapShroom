@@ -90,11 +90,11 @@ def hanging_loop(p: SnapParams, beta: float) -> float:
 
 def broken_bridge(p: SnapParams, beta: float) -> bool:
     """Is there a gap anywhere between the arm's root and the wall at its free end, in the arm's first layer?
-    Looks along the bridge at three heights: near ±45 the front wall's face is slanted. With a post: up to the arm's end."""
+    Looks along the bridge at three heights: near ±45 the front wall's face is slanted. With a post or a stand: up to the arm's end."""
     m = sf._room(p, beta)
     socket, x = m.plane.location.inverse() * SnapSocket(p, beta), sum(m.bridge_x) / 2
     y0 = max(m.y0, (p.shaft_l + p.front_t - m.arm_z - m.h * sin(radians(beta))) / max(cos(radians(beta)), 1e-9))  # the slot's end, or the front wall
-    if p.post:
+    if p.post or p.stand:
         y0 = -p.tooth_w / 2 + 0.2
     for part in (0.1, 0.5, 0.9):
         line = socket & sf._box((x - 0.01, x + 0.01), (y0 - 0.2, m.y1 + 0.2), (-m.h + part * p.bridge_t - 0.005, -m.h + part * p.bridge_t + 0.005))
@@ -140,8 +140,8 @@ def check(p: SnapParams, beta: float) -> list[str]:
     need = min(p.gap_xy, p.gap_side, p.gap_bottom, p.gap_top, min(p.gap_front, p.gap_front_down) - sf.LAYER)
     if (d := arm.distance_to(solid_walls)) < need * 0.95:
         problems.append(f"arm: only {d:.3f} to the walls, {need:.3f} planned")
-    if side.rib and (d := (side.arm + side.tooth + side.bridge).distance_to(side.rib)) < p.rib * 0.95:
-        problems.append(f"rib: only {d:.3f} to the arm, {p.rib:.3f} planned")
+    if side.rib and (d := (side.arm + side.tooth + side.bridge).distance_to(side.rib)) < (p.stand or p.rib) * 0.95:
+        problems.append(f"rib: only {d:.3f} to the arm, {p.stand or p.rib:.3f} planned")
     if broken_bridge(p, beta):
         problems.append("the bridge doesn't reach from the arm to the wall")
     if side.post:  # the post is all there, from the slot's floor up to the arm

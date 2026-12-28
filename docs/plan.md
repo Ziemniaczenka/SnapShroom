@@ -2,22 +2,33 @@
 
 Where we are (Dec 16, 2026): **release 1.0 is decided: M and L medium, PETG, every `beta`** (printed at 0, ±45, 60, 75, -60, ±90: plates 12 and 13, all work great). PLA broke (70, 71): 1.0 says PETG or as stiff. The geometry is frozen (`tests/test_frozen.py`). **Renamed SnapShroom** (Dec 16): module `snapshroom`, classes unchanged. The README is rewritten for users, with four pictures drawn from the code (`tools/figures.py`), and a plate to try the release (`tools/try_plate.py`). License: Apache-2.0 (Dec 16). Waiting for the user: photos, renaming the GitHub repository and folder, the version and the tag. Results and reasons: [test_prints.md](test_prints.md).
 
-## Now: M at 90 still fails, and it isn't the fan (Dec 27, 2026)
+## Now: a socket at 90 that survives a straight push (Dec 28, 2026)
 
-**Plate 16, plate 1 is printed** (with the E480 case, good settings: overhang fan 50 %, "slow down for curled perimeters" off): pushed straight in, 5 of 10 destroyed (83: 5 of 6, 84: 0 of 4). **Opened with the two-ended tool first, 0 of 6.** So the fan isn't the cause, or not alone: the bad settings lost 18 of 48, the usual slicer 1 of 38. Details: [test_prints.md](test_prints.md), "Plate 16".
+**The goal for the next release (the user, Dec 28): reliable with several pins pushed straight in at once,** as on the test strips. 1.0 isn't: it was only tested with loose single pins, which could turn and tilt during the first push.
 
-- **Until it's solved: open every socket at 90 with the tool first,** end 1 in and out, end 2 in and out. That includes the ReThink cases' sockets.
-- Plate 2 (85 to 87, the bad settings) is no longer needed: its question is answered.
+**Plate 17 is printed:** neither the overhang flow nor the slicer is the cause. The release's socket lost 8 of 16 and only 4 worked undamaged. All straight pushes since plate 14: 33 of 90 destroyed. Details: [test_prints.md](test_prints.md), "Plate 17".
 
-**Plate 17, built (Dec 27): is it the overhang walls' flow?** The user's 0.2 mm presets have `overhang_flow_ratio` 1.1, the good plates had 1.0: 10 % more plastic in the arm's first layer and its bridges. Strips 88 to 91 from the usual slicer, two with 1.0 and two with 1.1, on one plate: `out/plate_2026-12-27_orca.3mf`. How to read it: [test_prints.md](test_prints.md), "Plate 17". The user prints it.
+**The likely cause (calculated, not proven): the bridge.** While it holds the arm's lower edge at the wall, a straight push with friction above about 0.2 drives the tooth down instead of aside. With the bridge broken the limit is 0.93.
 
-The tool is a part of its own in ReThink since Dec 27 (`rethink_case/socket_tool.py`). Proposed, not agreed: in the next release here too.
+**Until it's solved: open every socket at 90 with the tool first,** end 1 in and out, end 2 in and out. That includes the ReThink cases' sockets.
 
-Before that, from Dec 24: sockets at 90 from the usual slicer since plate 8, 1 of 38 destroyed; from the wave-overhangs fork (the T420 case, plates 14 and 15) 21 of 55, whatever the slot, preload or offset. Table: [test_prints.md](test_prints.md), "All plates together".
+**Plate 18, built (the user's yes, Dec 28), to be printed:** `out/test_plate_92-96_orca.3mf`, for the usual OrcaSlicer. Two pins at once, straight down. How to test and read it: [test_prints.md](test_prints.md), "Plate 18".
 
-**A goal for 2.0 (the user, Dec 24): less sensitive to the printer's settings.** The old settings are the stress test: a new socket must survive them, on strips beside the release's. First candidates: the post (1 of 8 destroyed on them, the bridge 18 of 48), then the tool.
+| Strip | Socket | Question |
+| --- | --- | --- |
+| 92 | the release's | the reference |
+| 93 | the release's, opened with the tool's end 1 only, not turned | is it the bridge? |
+| 94 | the bridge 2.5 long instead of 0.5 (`bridge_l`): 1.3 mm longer beside the hole, no deeper | does the simplest fix do it? |
+| 95 | a stand under the arm's end with one layer of air, no bridge (`stand`) | better still, if it prints well? |
+| 96 | the post of 82 again (`post=0.4`, 1 of 8 destroyed) | does it repeat? |
 
-Waits: the post, longer arms at 90 (`arm_l90`), the quarter layer.
+**A long bridge at other angles:** opening up, 2.5 fits from 90 to 60, at 45 about 1.4, at 0 only the 0.4 it has. After this plate: 45 with two pins pushed straight in, released and with the winner.
+
+**After it, if the bridge is the cause:** longer arms at 90 (`arm_l90` 4.5 to 5.5, maybe thicker) against the arms that stay bent, then L, and the angles between 45 and 90. New pins aren't needed.
+
+**Also a goal (the user, Dec 24): less sensitive to the printer's settings.** Plates 16 and 17 show no effect of the fan or the flow.
+
+The tool is a part of its own in ReThink since Dec 27 (`rethink_case/socket_tool.py`). Proposed, not agreed: in the next release here too. Waits: the quarter layer.
 
 ## Done: release 1.0 (the user, Dec 15, 2026)
 

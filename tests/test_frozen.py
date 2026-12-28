@@ -62,10 +62,15 @@ def _stored() -> dict:
     return json.loads(FROZEN.read_text(encoding="utf-8"))
 
 
+ADDED = ("bridge_l", "stand")  # parameters newer than 1.0: 0 = as in 1.0
+
+
 @pytest.mark.parametrize("size", SIZES_1_0)
 def test_the_table_is_frozen(size):
-    """M's and L's rows, every value."""
-    assert asdict(SIZES[size]) == pytest.approx(_stored()["table"][size], rel=1e-12)
+    """M's and L's rows, every value. Options added after 1.0 are off."""
+    stored, now = _stored()["table"][size], asdict(SIZES[size])
+    assert {name: now[name] for name in stored} == pytest.approx(stored, rel=1e-12)
+    assert {name for name in now if name not in stored} == set(ADDED) and all(now[name] == 0 for name in ADDED)
 
 
 @pytest.mark.parametrize("name", list(_cases()))

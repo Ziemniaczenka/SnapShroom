@@ -930,6 +930,8 @@ Strips as on plate 14, all on whole layers, all pins on the socket's middle (the
 
 ## All plates together: sockets at 90 (Dec 24, 2026)
 
+**Corrected by plate 17 (Dec 28):** the slicer isn't the cause. The good plates were pushed with loose single pins held by hand, the bad ones with pins that can't turn or tilt. Read plate 17's "What we learned".
+
 Every socket pushed at 90 in PETG, plates 3 to 15 and the ReThink prints, against what could explain it. "Destroyed" = at the first push.
 
 | Group | Destroyed |
@@ -1026,7 +1028,7 @@ Also note at which end of the tool an arm fails, if one does.
 - **83 against 84 says little:** about 1 in 20 by chance, and 84's socket lost 5 of 8 on plate 15 (78). Every print with these two sockets together: 13 of 22 (75, 80, 83) against 5 of 12 (78, 84), which is easily chance.
 - **The release's own socket (0.25 / 0.65) wasn't on this plate.**
 
-## Plate 17: is it the overhang walls' flow? 88–91 (exported Dec 27, 2026, not printed yet)
+## Plate 17: is it the overhang walls' flow? 88–91 (exported Dec 27, 2026; results from Dec 28)
 
 **Found by comparing every setting of the saved projects:** the user's 0.2 mm process presets have `overhang_flow_ratio` 1.1 (with `set_other_flow_ratios` on), the preset of the good plates 1.0. Every project with destroyed sockets has 1.1, also the one with plate 16's strips (fan 50 %). In the G-code (strip 83, the fork, 1.1 against 1.0) one layer of the arm changes: its first one, at 2.4, whose walls are also the bridges to the wall. 0.0821 mm³ per mm instead of 0.0746: exactly 10 % more.
 
@@ -1050,6 +1052,74 @@ Also note at which end of the tool an arm fails, if one does.
 | All bad | the printer changed since Dec 15 (nozzle, start G-code) |
 
 **The setting must be on the object:** given to a part inside it, or in the project without the slicer's own list of changed settings, OrcaSlicer 2.5.2 ignores it without a word. Checked in the G-code of this plate.
+
+**Results (the user, Dec 28, 2026).** Both pins at once, straight down, no tool. "Weak" = it works, but one arm stayed bent.
+
+| Strip | Slot | Overhang flow | Work | Weak | Destroyed |
+| --- | --- | --- | --- | --- | --- |
+| 88 | 0.85 | 1.0 | 5 | 3 (very weak) | 0 |
+| 89 BAD | 0.85 | 1.1 | 4 | 2 | 2 |
+| 90 (the release) | 0.65 | 1.0 | 2 | 2 | **4** |
+| 91 BAD (the release) | 0.65 | 1.1 | 2 | 2 | **4** |
+
+**What we learned**
+
+- **It isn't the flow:** 4 of 16 destroyed with 1.0, 6 of 16 with 1.1; damaged (weak or destroyed) 9 against 10.
+- **It isn't the slicer either.** Usual OrcaSlicer, the settings of plates 12 and 13, and the release's socket still lost 4 of 8.
+- **The release was never tested for this (the user, Dec 28).** On plates 8 to 13 every pin was a loose single one, pushed in by hand: it could turn and tilt during the first push. Pins on a plate, a bar or a hook can't. That also explains the tool (a single pin held by hand), plate 14's pairs that went in one pin at a time, and the hooks that failed with one pin. Against it, weakly: ReThink's crop of Dec 15, 0 of 3, two of them on one bar.
+- **Pushed straight in, both pins at once, released pin and bridge, plates 14 to 17: 33 of 90 destroyed.** That's the number to beat.
+- **The slot isn't settled:** 0.65 lost 8 of 16, 0.85 2 of 16 (about 1 in 20 by chance), but on plate 14 it was the other way round.
+- **Count the weak ones too.** 19 of 32 were damaged. With 12 of 16 damaged for the release's socket, a strip of eight without any damage is a clear result.
+
+**Why a straight push breaks it: the bridge** (calculated Dec 28, one arm in 3D, linear, not proven by a print). The bridge holds the arm's lower edge at the wall, and the pin pushes on the tooth's inner side. Pushed down, the arm turns around that edge, and the tooth moves down and *towards* the pin. Pushed aside, it moves away. The pin first touches the tooth at about 45°, so friction decides which one wins:
+
+| The arm's end | Jams above a friction of |
+| --- | --- |
+| The bridge, as released | **0.20** |
+| Post 0.4 (82) | 0.33 |
+| The bridge 1.5 long instead of 0.5 | 0.45 |
+| The bridge 2.5 long | 0.64 |
+| Bridge already broken | 0.93 |
+
+PETG on PETG is probably around 0.3 to 0.5 (a guess). So the released socket jams until something gives: the bridge (it works) or the arm ("smashed down"). A pin that turns has its friction around its axis, not along it, so it hardly jams; a tilted one meets one arm less steeply. Once the bridge is broken a straight push is fine, and that is what the tool's end 1 does.
+
+- It fits 0, ±45 and -90, which don't fail: at 90 the pin pushes the arm down, straight across its bridge; at -90 it pushes it up.
+- **It doesn't fit the pointier pin** (79, 81: 12 of 16): calculated a little better than the round tip, printed not better.
+- **The weak ones** may be a second problem: even with the bridge gone, the arm is strained about 6.5 % at the root, more than PETG springs back from. Arms 4.5 to 5.5 long instead of 3.2 would halve that, at 90 without any depth.
+
+## Plate 18: is it the bridge? 92–96, two pins straight in (exported Dec 28, 2026, not printed yet)
+
+**Open `out/test_plate_92-96_orca.3mf` in the usual OrcaSlicer** (2.5.2): plate 17's settings, overhang flow 1.0, PETG, 0.2 layers, no supports. 2 h 16 min, 27 g. (`test_plate_92-96.3mf` and `.step`: the bare bodies.) Five strips of eight, everything the release's except the arm's end:
+
+| Strip | The arm's end | Jams above a friction of (calculated) | Socket's length |
+| --- | --- | --- | --- |
+| 92 | the release's bridge, 0.5 long | 0.20 | 5.4 |
+| 93 | the same, **opened with the tool's end 1 first** | 0.93 once the bridge is broken | 5.4 |
+| 94 | the bridge 2.5 long (`bridge_l=2.5`) | 0.64 | 6.7, only beyond the arm's end |
+| 95 | no bridge: a stand in the slot's corner under the arm's end, one layer of air between (`stand=0.2`) | 0.93, if the arm comes off easily | 5.4 |
+| 96 | 82's post again, under the arm's inner line (`post=0.4`; 1 of 8 on plate 15) | 0.33 | 5.4 |
+
+Width and depth are the same for all (7.0 and 3.8). `bridge_l` and `stand` are new, 0 in the table: the release's geometry is unchanged (the frozen test).
+
+**Checked in the sliced plate:** 94's bridges are part of one wall path over the whole span. 95's first arm layer (2.4) goes out from the root, turns around over the stand and comes back; the layer at 2.2 is empty there. 96's post is one short line in each layer, as on 82.
+
+**A long bridge at other angles** (the user asked): the front wall ends it. M, opening up: 2.5 fits from 90 to 60, at 45 it gets 1.4 to 1.6 (now 0.5), at 30 0.8, at 0 0.4 as now. The jam comes from pushing the arm down onto its bridge, which is worst at 90 and gone at 0. Whether 45 needs it is open: no 45 has failed, but only loose single pins were tried there too.
+
+**How to test:** a fresh pin plate for every pair, both pins at once, straight down, not turned. 93: first the tool's **end 1 only**, straight in and out of all eight without turning it (its wide side along the strip), then the pin plates. The tool is plate 16's.
+
+**What to look at:**
+
+- Before pushing: 95's arms from above. Do they hang down at the end, or lie on the stand?
+- Per socket: works, weak (an arm stayed bent), or destroyed. Count weak and destroyed together as damaged.
+- Destroyed ones: is the arm's end still held by its bridge, stand or post?
+- The good ones after about 30 clicks: how strong?
+
+| Result | Then |
+| --- | --- |
+| 92: 4 or more damaged, 93: 0 or 1 | it's the bridge. 94, 95, 96: the one with the least damage goes on |
+| 93 as bad as 92 | not the bridge: the calculation is wrong, and the pin's freedom matters in another way |
+| 92: 0 or 1 damaged | this print came out better: the others say little |
+| 93 to 96: no arm destroyed, but several weak | the bridge is solved; next are longer arms (`arm_l90`) against arms that stay bent |
 
 ## Old Fusion 360 version
 

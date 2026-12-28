@@ -50,6 +50,7 @@ LAYER = 0.2  # the printing layers the socket is made for. Thinner ones work too
 SHAFT_CHAMFER = 0.5  # a dowel's root: a 45° chamfer, stronger than a corner. Its bore's mouth: 0.1 wider
 DOWEL_FLAT = 0.3  # a dowel printed lying (SnapDoublePin): its flat side, so deep. The bore still holds it all around
 SIDE_AIR = 0.05  # the side wall stays at least this far beyond the arm's furthest bend: every printed M and L had it
+STAND_L = 0.6  # a stand under the arm (stand > 0): so far it reaches under the arm, from its free end
 POST_L = 0.8  # a post under the arm (post > 0): so long along the arm, from its free end
 
 # %% The table: columns (dataclass) and rows (SIZES)
@@ -118,6 +119,10 @@ class SnapParams:
     #   the loop around the hole beside it: it starts on the wall. One line (up to 0.6) is a path of its own that
     #   starts in mid-air at the wall's edge: at 0 it printed badly (plate 4). For arms thicker than 1.3 it gets
     #   wider by itself, so the arm's outer lines still have something to lie on
+    bridge_l: float = 0.0  # at least so long from the arm's free end to the wall: a longer bridge gives way more easily, and
+    #   until it breaks a straight push at 90 jams the tooth (plate 17). Costs only room beyond the arm's end, no depth.
+    #   Opening up down to 60 there's room for 2.5, at 45 the front wall ends it at 1.4, towards 0 hardly any. An
+    #   experiment (plate 18). 0 = the air there: 0.5
     beam: float = 0.5  # only near beta = 0 (up to ±30): first a beam this wide beside the hole, then the ceiling on
     #   top of it, across the arms. Everywhere else, or with 0: the ceiling is laid along the arms
     rib: float = 0.4  # only near ±90 (from ±60): a rib under the arm's free end, this far below it, so the pin can't
@@ -125,6 +130,9 @@ class SnapParams:
     post: float = 0.0  # instead of the bridge across to the wall: a post under the arm's free end, this wide, under its
     #   inner edge (the arm bends away from it). The bridge ends at the arm's end, and the first push shears the arm off
     #   the post's top. Then no rib. 0 = the bridge (since plate 2). An experiment, the user's idea (plate 12)
+    stand: float = 0.0  # instead of the bridge across to the wall: a stand in the slot's corner under the arm's free end,
+    #   with this much air between, like a slicer's support. The arm's first layer sags onto it and should come off
+    #   easily. It's the rib as well. One layer: 0.2. An experiment (plate 18). 0 = the bridge
     first_touch: float = 0.25  # opening up (beta > 0): the pin's head must first touch the tooth at least this far below
     #   the arm's upper edge. Closer to the arm's last layers, the arm turns aside or its teeth get squashed
     first_touch_max: float = 0.55  # ... and from 80 on a warning beyond this: 0.60 failed at 90 (plate 7). Towards 0 the
@@ -153,6 +161,9 @@ class SnapParams:
         need(self.bridge_w >= 0.3, f"bridge_w {self.bridge_w} must be at least 0.3")
         need(self.rib == 0 or LAYER <= self.rib < min(self.gap_bottom, self.gap_front_down), f"rib {self.rib} must be 0 or from {LAYER} to less than the air under the arm")
         need(self.post == 0 or 0.3 <= self.post <= self.bridge + 1e-9, f"post {self.post} must be 0 (the bridge) or from 0.3 to the bridge's width {self.bridge:.2f}")
+        need(self.bridge_l >= 0, f"bridge_l {self.bridge_l} must not be negative")
+        need(self.stand == 0 or LAYER <= self.stand < min(self.gap_bottom, self.gap_front_down), f"stand {self.stand} must be 0 or from {LAYER} to less than the air under the arm")
+        need(sum(value > 0 for value in (self.post, self.stand, self.bridge_l)) <= 1, "only one of post, stand and bridge_l: each replaces the bridge to the wall")
         need(self.tooth_w / 2 + self.gap_xy < self.opening_d / 2, f"tooth_w {self.tooth_w} is too wide for opening_d {self.opening_d}")
         for name in ("arm_l", "arm_l90"):
             need(getattr(self, name) > self.tooth_w / 2 + self.root_fillet, f"{name} {getattr(self, name)} is shorter than the tooth")
@@ -410,7 +421,7 @@ def _room(p: SnapParams, beta: float) -> SimpleNamespace:
         raise ValueError(f"snap fit: arm_h90 {p.arm_h90} doesn't fit behind the front wall at beta {beta:g}: to_neck must be at least {p.to_neck + (shift - most) / steep:.2f}")
 
     front_gap = p.gap_xy * cosb + air * steep  # from the arm to the front wall, along the axis
-    y0, y1 = -p.tooth_w / 2 - p.gap_xy - 0.1, p.arm_length(beta)  # the slot's ends
+    y0, y1 = -p.tooth_w / 2 - max(p.gap_xy + 0.1, p.bridge_l), p.arm_length(beta)  # the slot's ends
     slot_x = p.arm_x + p.arm_t + p.gap_side
 
     ceiling = ceil((2 * h + p.gap_top) / LAYER - 1e-6) * LAYER - h  # whole layers above the arm's underside
@@ -577,11 +588,13 @@ def _arm_parts(p: SnapParams, beta: float) -> SimpleNamespace:
         outline += Pos(x + s * f / 2, y_root + (1 - f) / 2) * Rectangle(f, 1 + f) - Pos(x + s * f, y_root - f) * Circle(f)
     arm = arms * extrude(Pos(0, 0, p.bridge_t - h) * outline, amount=2 * h - p.bridge_t) & behind(p.front_t + m.front_gap)
 
-    # the bridge: the arm's lowest layer, from the root to the wall. The rest is built on it. With a post: to the arm's
-    # end, and the post carries it there
-    bridge = arms * _box(m.bridge_x, (free_end if p.post else m.y0 - 1, y_root + 1), (-h, -h + p.bridge_t)) & behind(p.front_t - 0.05)
+    # the bridge: the arm's lowest layer, from the root to the wall. The rest is built on it. With a post or a stand: to
+    # the arm's end, and that carries it there
+    bridge = arms * _box(m.bridge_x, (free_end if p.post or p.stand else m.y0 - 1, y_root + 1), (-h, -h + p.bridge_t)) & behind(p.front_t - 0.05)
     post = arms * _box((m.bridge_x[0], m.bridge_x[0] + p.post), (free_end, free_end + POST_L), (-m.floor - 1, -h)) if p.post else None
     rib = arms * _box((x0, m.slot_x + 1), (free_end, free_end + 0.5), (-m.floor - 1, -h - m.rib)) if m.rib and not p.post else None
+    if p.stand:  # in place of the rib: part of the wall at the arm's end, and longer under the arm
+        rib = arms * _box((x0, m.slot_x + 1), (m.y0 - 1, free_end + STAND_L), (-m.floor - 1, -h - p.stand))
 
     # the tooth: a piece of the ring. It starts above the bridge's layer and grows out of the arm at a
     # printable slope. Its top needs no slope

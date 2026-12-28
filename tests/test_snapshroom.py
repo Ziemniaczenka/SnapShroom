@@ -131,6 +131,30 @@ def test_post(beta, post):
     assert side.rib is None and side.post.distance_to(side.bridge) < 1e-6
 
 
+@pytest.mark.parametrize("beta, longer", [(90, 2.5), (45, 1.64)] + [pytest.param(beta, longer, marks=pytest.mark.slow) for beta, longer in ((75, 2.5), (60, 2.5), (-90, 2.5))])
+def test_long_bridge(beta, longer):
+    """A longer bridge from the arm's end to the wall (plate 18): only the slot gets longer, no deeper. At 45 the slanted
+    front wall ends it: 1.64 along its underside, 1.44 along its top."""
+    p = replace(SIZES["M"], bridge_l=2.5)
+    assert check(p, beta) == []
+    y0, y1 = sf._room(p, beta).y0, -p.tooth_w / 2
+    assert y1 - y0 == pytest.approx(2.5)
+    free = sf._arm_parts(p, beta).slot & sf._room(p, beta).plane * sf._box((2.4, 2.5), (-99, y1), (-p.arm_height(beta) / 2, -p.arm_height(beta) / 2 + 0.2))
+    length = (sf._room(p, beta).plane.location.inverse() * free).bounding_box()
+    assert y1 - length.min.Y == pytest.approx(longer, abs=0.01)
+    released, now = (SnapSocketNegative("M", beta, bridge_l=length).bounding_box() for length in (0, 2.5))
+    assert now.size.Z == pytest.approx(released.size.Z, abs=1e-6) and now.size.X == pytest.approx(released.size.X, abs=1e-6)
+
+
+@pytest.mark.parametrize("beta", [90, 45] + [pytest.param(beta, marks=pytest.mark.slow) for beta in (60, 0, -45, -90)])
+def test_stand(beta):
+    """A stand under the arm's end, one layer of air between, instead of the bridge to the wall (plate 18)."""
+    p = replace(SIZES["M"], stand=0.2)
+    assert check(p, beta) == []
+    side = sf._arm_parts(p, beta)
+    assert side.post is None and side.rib.distance_to(side.bridge) == pytest.approx(0.2, abs=1e-6)
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_preload_by_angle(size):
     """preload at 0, preload90 at ±90, a mix between. The slot widens only where the arm bends further."""
@@ -176,6 +200,8 @@ def test_tooth_rests_on_the_steep_slope(size):
         (lambda: SnapPin("M", rib=0.1), "rib"),
         (lambda: SnapPin("M", preload90=-0.1), "must not be negative"),
         (lambda: SnapPin("M", post=0.2), "post 0.2 must be 0"),
+        (lambda: SnapPin("M", stand=0.1), "stand 0.1 must be 0"),
+        (lambda: SnapPin("M", stand=0.2, bridge_l=2.5), "only one of"),
     ],
 )
 def test_errors_say_what_is_wrong(make, message):

@@ -524,12 +524,13 @@ EIGHT = (0, 0, 0, 0)  # a strip of eight sockets, their pins on the middle
 WORST = dict(strip=EIGHT, gap_side=0.85)  # 75's socket (plate 14): 6 of 8 destroyed. What helps shows best here
 BAD = dict(bad=True)  # to print with the slicer setting under suspicion: overhang walls with 10 % more plastic (`overhang_flow_ratio` 1.1)
 TESTS: list[tuple[str, str, float | None, dict]] = [  # beta None: a block with all five
-    # M at 90: is it the overhang walls' flow? The arm's first layer is one, and so are its bridges to the wall. Every
-    # print that lost arms had 1.1 there. All on one plate from the usual slicer, only 89 and 91 with 1.1 (set per object)
-    ("88", "M", 90, WORST),  # 83's socket: 13 of 22 destroyed with 1.1
-    ("89", "M", 90, WORST | BAD),
-    ("90", "M", 90, dict(strip=EIGHT)),  # the release's socket, as in the ReThink cases: 4 of 16 (74, 77)
-    ("91", "M", 90, dict(strip=EIGHT) | BAD),
+    # M at 90, two pins pushed straight in at once: is it the bridge that jams the arms? (plate 18) Everything else is the
+    # release's: 8 of 16 destroyed on plate 17 (90, 91)
+    ("92", "M", 90, dict(strip=EIGHT)),  # the reference
+    ("93", "M", 90, dict(strip=EIGHT)),  # the same, its bridges broken first with the tool's end 1
+    ("94", "M", 90, dict(strip=EIGHT, bridge_l=2.5)),  # a bridge five times as long
+    ("95", "M", 90, dict(strip=EIGHT, stand=0.2)),  # no bridge: a stand under the arm's end, one layer of air between
+    ("96", "M", 90, dict(strip=EIGHT) | POST_IN),  # 82's post again (1 of 8 destroyed), with the release's slot
 ]
 
 # Release 1.0 to try out (tools/try_plate.py): M and L, each a block with the five angles and two pins. Marked
