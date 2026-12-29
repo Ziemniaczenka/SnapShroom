@@ -129,7 +129,9 @@ class SnapParams:
     #   push the arm down. 0.4 = two layers of air: one layer can fuse. 0 = no rib
     post: float = 0.0  # instead of the bridge across to the wall: a post under the arm's free end, this wide, under its
     #   inner edge (the arm bends away from it). The bridge ends at the arm's end, and the first push shears the arm off
-    #   the post's top. Then no rib. 0 = the bridge (since plate 2). An experiment, the user's idea (plate 12)
+    #   the post's top. Then no rib. 0 = the bridge (since plate 2). The user's idea (plate 12), M's since 1.1: tied to the
+    #   wall, its arms at 90 broke when two pins were pushed straight in, 6 of 16, on the post 0 of 16 (plates 18, 19).
+    #   Only from about 15 up and near -90 is it a real post: between 0 and -60 the front wall holds the arm's end
     stand: float = 0.0  # instead of the bridge across to the wall: a stand in the slot's corner under the arm's free end,
     #   with this much air between, like a slicer's support. The arm's first layer sags onto it and should come off
     #   easily. It's the rib as well. One layer: 0.2. An experiment (plate 18). 0 = the bridge
@@ -163,7 +165,7 @@ class SnapParams:
         need(self.post == 0 or 0.3 <= self.post <= self.bridge + 1e-9, f"post {self.post} must be 0 (the bridge) or from 0.3 to the bridge's width {self.bridge:.2f}")
         need(self.bridge_l >= 0, f"bridge_l {self.bridge_l} must not be negative")
         need(self.stand == 0 or LAYER <= self.stand < min(self.gap_bottom, self.gap_front_down), f"stand {self.stand} must be 0 or from {LAYER} to less than the air under the arm")
-        need(sum(value > 0 for value in (self.post, self.stand, self.bridge_l)) <= 1, "only one of post, stand and bridge_l: each replaces the bridge to the wall")
+        need(sum(value > 0 for value in (self.post, self.stand, self.bridge_l)) <= 1, "only one of post, stand and bridge_l: each replaces the bridge to the wall. M has a post: set post=0 for another")
         need(self.tooth_w / 2 + self.gap_xy < self.opening_d / 2, f"tooth_w {self.tooth_w} is too wide for opening_d {self.opening_d}")
         for name in ("arm_l", "arm_l90"):
             need(getattr(self, name) > self.tooth_w / 2 + self.root_fillet, f"{name} {getattr(self, name)} is shorter than the tooth")
@@ -283,17 +285,19 @@ class SnapParams:
 SIZES: dict[str, SnapParams] = {  # the table's rows. What was printed, and how it went: docs/test_prints.md
     # the pin: plate 8's groove, deep enough for the strong step and for the long arms at ±90
     # preload: more at 0, where the short arm loses part of it (plates 10 and 11). At ±90 what works there since plate 8,
-    #   M a bit more (53 got weaker at 90). S at 0: also taller and a bit longer arms (54 and 59 got weaker after many clicks)
+    #   M a bit more (53 got weaker at 90). M on a post since 1.1 (97, plate 19), L still on the bridge: it never broke (99).
+    #   S at 0: also taller and a bit longer arms (54 and 59 got weaker after many clicks)
     "S": SnapParams(opening_d=3, neck_d=2.2, to_neck=1.0, tip_l=1.9, front_t=0.4, arm_h=1.5, arm_h90=1.5, arm_l=2.25, arm_l90=3.1, tooth_w=1.6, preload=0.3, preload90=0.15, gap_top=0.6),
-    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.1, tip_l=2.0, front_t=0.4, groove_r=0.55, arm_l90=3.2, preload90=0.25),
+    "M": SnapParams(opening_d=4, neck_d=3.1, to_neck=1.1, tip_l=2.0, front_t=0.4, groove_r=0.55, arm_l90=3.2, preload90=0.25, post=0.4),
     "L": SnapParams(opening_d=6, neck_d=5.1, to_neck=1.1, tip_l=2.1, front_t=0.4, groove_r=0.55, arm_h=2.4, arm_h90=2.4, arm_l90=3.2, tooth_w=2.4),
 }
 # the strong step: F ("firm") after the size, the same pins. At 0 more preload (49 and 58 held strongly with 0.35, plate 11).
 #   At ±90 more preload and taller arms, up to the old Fusion socket's depth (4.4 at -90). Strong from taller arms, not
 #   thicker: thicker ones strain their root more (38, plate 8).
-#   No strong S: SF (plate 12) was barely stronger than S and lost its force at 0
+#   MF keeps the bridge it was printed with: with M's post it wasn't tried. No strong S: SF (plate 12) was barely
+#   stronger than S and lost its force at 0
 SIZES |= {
-    "MF": replace(SIZES["M"], preload=0.35, preload90=0.3, arm_h90=2.6),
+    "MF": replace(SIZES["M"], preload=0.35, preload90=0.3, arm_h90=2.6, post=0.0),
     "LF": replace(SIZES["L"], preload=0.35, preload90=0.3, arm_h90=2.6),
 }
 

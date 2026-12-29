@@ -1087,7 +1087,7 @@ PETG on PETG is probably around 0.3 to 0.5 (a guess). So the released socket jam
 - **It doesn't fit the pointier pin** (79, 81: 12 of 16): calculated a little better than the round tip, printed not better.
 - **The weak ones** may be a second problem: even with the bridge gone, the arm is strained about 6.5 % at the root, more than PETG springs back from. Arms 4.5 to 5.5 long instead of 3.2 would halve that, at 90 without any depth.
 
-## Plate 18: is it the bridge? 92–96, two pins straight in (exported Dec 28, 2026, not printed yet)
+## Plate 18: is it the bridge? 92–96, two pins straight in (exported Dec 28, 2026; results from Dec 29)
 
 **Open `out/test_plate_92-96_orca.3mf` in the usual OrcaSlicer** (2.5.2): plate 17's settings, overhang flow 1.0, PETG, 0.2 layers, no supports. 2 h 16 min, 27 g. (`test_plate_92-96.3mf` and `.step`: the bare bodies.) Five strips of eight, everything the release's except the arm's end:
 
@@ -1120,6 +1120,88 @@ Width and depth are the same for all (7.0 and 3.8). `bridge_l` and `stand` are n
 | 93 as bad as 92 | not the bridge: the calculation is wrong, and the pin's freedom matters in another way |
 | 92: 0 or 1 damaged | this print came out better: the others say little |
 | 93 to 96: no arm destroyed, but several weak | the bridge is solved; next are longer arms (`arm_l90`) against arms that stay bent |
+
+**Results (the user, Dec 29, 2026).** Two pins at once, straight down.
+
+| Strip | Work | Weak | Destroyed |
+| --- | --- | --- | --- |
+| 92, the release's | 4 | not reported | **4** |
+| 93, the same: **the tool was forgotten**, so a second reference | 6 | not reported | **2** |
+| 94, the bridge 2.5 long | 5 | not reported | **3** |
+| 95, the stand, no bridge | 7 | 1 | 0 |
+| 96, post 0.4, no bridge | 8 | 0 | 0 |
+
+**What we learned**
+
+- **An arm that isn't tied to the wall survives:** 0 of 16 destroyed without the bridge (95, 96), 9 of 24 with it (92 to 94). About 1 in 200 by chance. The release's socket alone (92, 93): 6 of 16, about 1 in 110.
+- **The post wins:** 96 has no damage at all. With 82 (plate 15) the post lost 1 of 16 pushed straight in, the release's socket 39 of 106 on plates 14 to 18 (about 1 in 90 by chance).
+- **How good the post really is, isn't settled:** after 1 of 16, a true rate of up to about 1 in 4 is still possible. It needs more sockets at 90.
+- **A longer bridge isn't enough** (94). The calculation ranked it (0.64) well above the post (0.33), and the print says the opposite. So the bridge is the cause, but the friction limits in the table above don't predict which fix is better: don't choose by them.
+- **Still open:** whether the tool's end 1 alone would have saved the release's socket (93 wasn't tested), and how strong 96 is after about 30 clicks.
+- **Geometry checked** (Dec 29, `tests/checks.py`): `post=0.4` passes for M and L at 90, 75, 60, 45, 30, 0, -30, -45, -60 and -90. The cutout's bounding box and the pin are the same as the release's. Printed so far: only M, at 90 (67, 82, 96) and 0 (67).
+
+## Plate 19: the release check for 1.1.0, M with the post at every angle (97), L as released at 90 (99) (exported and printed Dec 29, 2026)
+
+**Open `out/test_plate_97-99_orca.3mf` in the usual OrcaSlicer** (2.5.2): exactly plate 18's settings, PETG, 0.2 layers, no supports. 2 h 42 min, 36 g. (`test_plate_97-99.3mf` and `.step`: the bare bodies.) **Printed from `out/test_plate_97-99_left.3mf`** (started Dec 29): the same, sliced for the left nozzle, black PETG Basic.
+
+**Not `test_plate_97-98`:** the first version, with L at every angle too (98, never printed). Its 4 h 47 min were too long, and L isn't changed unless it's broken (the user, Dec 29).
+
+| Strips | The arm's end | Sockets each |
+| --- | --- | --- |
+| "97 90", "97 60", "97 45" (M) | `post=0.4` | 8 |
+| "97 0", "97-45", "97-90" (M) | `post=0.4` | 4 |
+| "99" (L, 90) | the bridge, as released | 8 |
+
+22 pin plates, two pins each: the 18 marked 97 fit every M strip, either way round, the 4 marked 99 are L's.
+
+**How to test:** a fresh pin plate for every pair, both pins at once, straight in, not turned, no tool.
+
+- 90, 45, 0, -45, -90: lay the strip on its back, the side parallel to its openings (at 45 and -45 the long slope). The openings then face up: push straight down.
+- 60: its back would hang over too flat to print. Leave it standing as printed, hold it from behind, and push along the pins, 30° off straight down.
+
+**What to look at:** per socket works, weak (an arm stayed bent) or destroyed. Then about 30 clicks with one pair of each strip: how strong, does it scratch over the post's rest?
+
+**It passes** with none destroyed and at most one weak per strip.
+
+| Result | Then |
+| --- | --- |
+| 97 passes | M gets the post in 1.1.0 |
+| 97 fails at some angles | the post where it passed, the bridge elsewhere |
+| 99 passes | L stays as released. If it failed as often as M with the bridge (3 in 8), none of eight would be luck, about 1 in 40 |
+| 99 fails | L has M's problem: a plate with L and the post |
+
+**Where the post really is a post** (found Dec 29 in the geometry and the sliced plate): only where the arm's free end is clear of the front wall. Air between the end of the arm's first layer and the nearest wall, with `post=0.4`:
+
+| beta | 90 to 30 | 15 | 0 | -15 to -45 | -60 | -75 | -90 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| M | 0.50 | 0.40 | 0.16 | 0 | 0.02 | 0.32 | 0.50 |
+| L | 0.50 | 0.26 | 0 | 0 | 0 | 0.27 | 0.50 |
+
+From 0 to -60 the slanted or near front wall runs up under the arm's end: its first layer stays joined to the wall, as with the bridge, and little or nothing is left of the post (L at -45: one layer, 0.008 mm³, which the slicer leaves out). So the strips at 0 and -45 mostly test the *bridge* with a straight push. That's no fault of the plate, but a pass there says little about the post.
+
+**Checked in the sliced plate:** at 90, 60, 45, 0 and -90 every post prints in all three layers, under all arms; at -45 in the two it has. Every arm's first layer passes over its post as part of a longer path (6.5 mm or more), and all of 99's bridges are part of one (27 mm or more).
+
+**New in `tools/test_bodies.py`:** `SnapTestStrip(beta=...)` and `SnapTestPins(reach=...)`.
+
+**Results (the user, Dec 29, 2026).**
+
+| Strip | Sockets | Work | Weak | Destroyed |
+| --- | --- | --- | --- | --- |
+| 97 90 | 8 | 8 | 0 | 0 |
+| 97 60 | 8 | 6 | 2, slightly: a quieter click, one arm bent, they still hold | 0 |
+| 97 45 | 8 | 8 | 0 | 0 |
+| 97 0 | 4 | 4 | 0 | 0 |
+| 97-45 | 4 | 4 | 0 | 0 |
+| 97-90 | 4 | 4 | 0 | 0 |
+| 99 (L, 90) | 8 | 8 | 0 | 0 |
+
+**What we learned**
+
+- **The post holds at 90:** with 96, 0 of 16 destroyed or weak with this socket, where the release's lost 6 of 16 on plate 18. With 82 (plate 15, a wider slot) 1 of 24 in all.
+- **60 is the weakest angle now:** 2 of 8 slightly weak, one more than the bar set above. None is destroyed, so M gets the post at every angle (1.1.0, the user). Whether the bridge would do better at 60 isn't known: it was only tried there with loose single pins.
+- **L stays as released:** 0 of 8. If its bridge failed as often as M's (3 in 8), that would be luck about 1 time in 40.
+- **Still open:** how strong 97 is after about 30 clicks (not reported).
+- **Checked for the release** (Dec 29): the try plate's M block sliced with this plate's settings: at 90, 45, 0 and -90 every post prints in all three layers, at -45 in the two it has, and every arm's first layer passes over its post as part of a path of 10 mm or more. The try plate takes about 45 min.
 
 ## Old Fusion 360 version
 

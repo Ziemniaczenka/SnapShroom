@@ -1,8 +1,8 @@
 """The files attached to a GitHub release, for people who don't use build123d.
 
-    out/release_1.0/snapshroom_1.0_M_L.3mf      the plate to try the release (tools/try_plate.py), for the slicer
-    out/release_1.0/snapshroom_1.0_M_L.step     the same plate as STEP
-    out/release_1.0/snapshroom_1.0_step.zip     M/ and L/: one STEP per printing angle (90, 45, 0, -45, -90),
+    out/release_1.1/snapshroom_1.1_M_L.3mf      the plate to try the release (tools/try_plate.py), for the slicer
+    out/release_1.1/snapshroom_1.1_M_L.step     the same plate as STEP
+    out/release_1.1/snapshroom_1.1_step.zip     M/ and L/: one STEP per printing angle (90, 45, 0, -45, -90),
                                                 each with the three bodies of one joint, and a README.txt
 
     python tools/release.py
@@ -25,10 +25,9 @@ if str(HERE) not in sys.path:  # the folder with test_bodies.py and cad_tools.py
 from cad_tools import export  # noqa: E402
 from snapshroom import snapfit  # noqa: E402
 from test_bodies import RELEASE, test_plate  # noqa: E402
-from try_plate import NAME  # noqa: E402
+from try_plate import NAME, VERSION  # noqa: E402
 
-VERSION = "1.0"
-SIZES = ("M", "L")  # finished in 1.0
+SIZES = ("M", "L")  # the finished ones
 BETAS = (90, 45, 0, -45, -90)
 OUT = HERE.parent / "out" / f"release_{VERSION}"
 
@@ -49,7 +48,8 @@ The frame (the same in every file, in mm):
 
 Print the socket's part with "up" along (0, cos beta, -sin beta) in this frame:
     90   opening up          0   opening sideways, Y up          -90  opening down, on the build plate
-The socket is only right for its own angle. The pin is the same in every file.
+The socket is only right for its own angle. The pin is the same in every file,
+and the same as in release 1.0: old pins fit these sockets.
 
 Size M: 4 mm opening, pin 4.2 x 3.5 long. Size L: 6 mm opening, pin 6.2 x 3.6 long.
 Tested in PETG, 0.4 mm nozzle, 0.2 mm layers. Not PLA: its arms break.

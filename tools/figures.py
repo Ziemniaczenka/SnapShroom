@@ -1,7 +1,7 @@
 """The README's figures, drawn from the code: they change when the joint does.
 
     joining.png       a box and its lid, a corner cut away: the pins over their sockets, and clicked shut
-    try_plate.png     release 1.0 to try out, as printed: M and L, each a block with five angles and two pins
+    try_plate.png     the release to try out, as printed: M and L, each a block with five angles and two pins
     section.png       one joint, cut at the arms' layer, with names for its parts
     print_angles.png  the socket printed at five angles: the arms always lie flat in the layers
 

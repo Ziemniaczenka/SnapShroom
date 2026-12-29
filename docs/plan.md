@@ -1,34 +1,29 @@
 # Plan
 
-Where we are (Dec 16, 2026): **release 1.0 is decided: M and L medium, PETG, every `beta`** (printed at 0, ±45, 60, 75, -60, ±90: plates 12 and 13, all work great). PLA broke (70, 71): 1.0 says PETG or as stiff. The geometry is frozen (`tests/test_frozen.py`). **Renamed SnapShroom** (Dec 16): module `snapshroom`, classes unchanged. The README is rewritten for users, with four pictures drawn from the code (`tools/figures.py`), and a plate to try the release (`tools/try_plate.py`). License: Apache-2.0 (Dec 16). Waiting for the user: photos, renaming the GitHub repository and folder, the version and the tag. Results and reasons: [test_prints.md](test_prints.md).
+Where we are (Dec 29, 2026): **release 1.1.0 is committed, its GitHub release a draft, to be published by the user.** M stands on a post (`post=0.4`) instead of the bridge to the wall, so two pins pushed straight in at once no longer break it at 90. L, the pins and the size of the cutouts are 1.0's. 1.0.0 is out since Dec 16 (tag `v1.0.0`; ReThink pins it). Results and reasons: [test_prints.md](test_prints.md).
 
-## Now: a socket at 90 that survives a straight push (Dec 28, 2026)
+## Now: publish 1.1.0
 
-**The goal for the next release (the user, Dec 28): reliable with several pins pushed straight in at once,** as on the test strips. 1.0 isn't: it was only tested with loose single pins, which could turn and tilt during the first push.
+1. **The user:** publish the draft on GitHub (that makes the tag `v1.1.0`). Its text and files are in `out/release_1.1/`.
+2. **One answer from plate 19 is missing:** the force after about 30 clicks. The README leaves it out.
+3. **After the release:** ReThink to 1.1.0 (its `requirements.txt`; the case generated again, because M's sockets change). Until then its sockets at 90 still need the tool first. Kumicase uses L only: nothing changes there.
 
-**Plate 17 is printed:** neither the overhang flow nor the slicer is the cause. The release's socket lost 8 of 16 and only 4 worked undamaged. All straight pushes since plate 14: 33 of 90 destroyed. Details: [test_prints.md](test_prints.md), "Plate 17".
+**Open, not in 1.1:**
 
-**The likely cause (calculated, not proven): the bridge.** While it holds the arm's lower edge at the wall, a straight push with friction above about 0.2 drives the tooth down instead of aside. With the bridge broken the limit is 0.93.
+- **60** is M's weakest angle (2 of 8 slightly weak on plate 19). If it gets worse in use: the bridge against the post at 60, both pushed straight in.
+- The socket tool as a part of the library (it's in ReThink since Dec 27, `rethink_case/socket_tool.py`): proposed, not agreed. Less needed with the post.
+- The quarter layer waits.
+- Less sensitive to the printer's settings (a goal, the user, Dec 24): plates 16 and 17 show no effect of the fan or the flow.
 
-**Until it's solved: open every socket at 90 with the tool first,** end 1 in and out, end 2 in and out. That includes the ReThink cases' sockets.
+## Done: release 1.1, a socket at 90 that survives a straight push (Dec 28-29, 2026)
 
-**Plate 18, built (the user's yes, Dec 28), to be printed:** `out/test_plate_92-96_orca.3mf`, for the usual OrcaSlicer. Two pins at once, straight down. How to test and read it: [test_prints.md](test_prints.md), "Plate 18".
+The goal (the user, Dec 28): reliable with several pins pushed straight in at once. 1.0 was only tested with loose single pins, which could turn and tilt during the first push.
 
-| Strip | Socket | Question |
-| --- | --- | --- |
-| 92 | the release's | the reference |
-| 93 | the release's, opened with the tool's end 1 only, not turned | is it the bridge? |
-| 94 | the bridge 2.5 long instead of 0.5 (`bridge_l`): 1.3 mm longer beside the hole, no deeper | does the simplest fix do it? |
-| 95 | a stand under the arm's end with one layer of air, no bridge (`stand`) | better still, if it prints well? |
-| 96 | the post of 82 again (`post=0.4`, 1 of 8 destroyed) | does it repeat? |
-
-**A long bridge at other angles:** opening up, 2.5 fits from 90 to 60, at 45 about 1.4, at 0 only the 0.4 it has. After this plate: 45 with two pins pushed straight in, released and with the winner.
-
-**After it, if the bridge is the cause:** longer arms at 90 (`arm_l90` 4.5 to 5.5, maybe thicker) against the arms that stay bent, then L, and the angles between 45 and 90. New pins aren't needed.
-
-**Also a goal (the user, Dec 24): less sensitive to the printer's settings.** Plates 16 and 17 show no effect of the fan or the flow.
-
-The tool is a part of its own in ReThink since Dec 27 (`rethink_case/socket_tool.py`). Proposed, not agreed: in the next release here too. Waits: the quarter layer.
+- **Plate 17:** neither the overhang flow nor the slicer is the cause. All straight pushes since plate 14: 33 of 90 destroyed.
+- **Plate 18:** it's the bridge, and the post solves it. Destroyed: the release's socket 6 of 16, a longer bridge 3 of 8, a stand 0 of 8 (one weak), the post 0 of 8.
+- **Plate 19, the release check:** M with the post at 90, 60, 45, 0, -45 and -90: none of 36 destroyed, two at 60 slightly weak. L as released at 90: 8 of 8 work, so it isn't changed (the user: not if it isn't broken).
+- **The post at every angle, not only where it works as one** (from about 15 up and near -90): that's what plate 19 tested. From 0 to -60 the front wall holds the arm's end anyway.
+- **In the code:** `post=0.4` in M's row. MF keeps the bridge (`post=0`): it wasn't tried with the post. `post=0` gives M's 1.0 socket back: `frozen_1_0.json` still checks that, `frozen_1_1.json` the new one.
 
 ## Done: release 1.0 (the user, Dec 15, 2026)
 
@@ -102,7 +97,7 @@ The pins pull out easily when pried, because the head is short. A dowel carries 
   - **Sampling:** the biggest isn't at 0 or ±90. Plate 8's M is deepest at -45 (4.99; 4.06 at 0, 3.80 at 90), and its height changes too. So sample every 1° (cached), take the furthest point on each side, and round up a little.
   - **A test** that the negative at every 5° and at random angles lies inside the box.
   - The pin is the same at every angle, so only the socket needs this.
-- **The post** (`post`, plate 12): works as well as the bridge. Stays an option; the bridge stays the default.
+- **The post** (`post`, plate 12): M's since 1.1. L, S and the strong step keep the bridge until they're printed with it.
 
 ## Cleaning up the code for sharing (asked Dec 8, 2026)
 

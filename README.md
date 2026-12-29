@@ -22,14 +22,15 @@ The socket prints without supports in any direction, so the joint can go on any 
 
 The pin sits tight: the socket's arms keep pressing on it, so it doesn't rattle or tilt after many clicks.
 
-## What's tested (release 1.0)
+## What's tested (release 1.1)
 
 | Size | Opening  | Click force | Printing angles `beta` | Material |
 | --- | --- | --- | --- | --- |
-| `"M"` | 4 mm | medium | every angle from -90 to 90 (printed at 0, ±45, 60, 75, -60, ±90) | PETG |
+| `"M"` | 4 mm | medium | every angle from -90 to 90 (printed at 0, ±45, 60, ±90; release 1.0's also at 75, -60) | PETG |
 | `"L"` | 6 mm | medium | every angle from -90 to 90 (printed at 0, ±45, 60, 75, -60, ±90) | PETG |
 
-- Printed with a 0.4 mm nozzle and 0.2 mm layers, and clicked tens of times: they keep their force, and the pin doesn't tilt. 
+- Printed with a 0.4 mm nozzle and 0.2 mm layers. Release 1.0's joints were clicked tens of times: they keep their force, and the pin doesn't tilt. 1.1 only changes what holds M's arms up while they print.
+- **Several pins at once, pushed straight in** (new in 1.1): tested with two pins on a plate, M at 0, ±45, 60 and ±90, L at 90. No socket broke. At 60, two of eight M sockets came out a bit weaker, with one arm bent, but they hold.
 - Use PETG, or a material about as stiff and tough. **Not PLA:** its arms broke at the first pushes.
 - Between -60 and -90 the socket itself prints fine, but the face of your part around it hangs over by more than 30° and needs support. Every test print and what it showed: [docs/test_prints.md](docs/test_prints.md).
 
@@ -48,7 +49,7 @@ pip install -e .
 python tools/try_plate.py
 ```
 
-That writes `out/snapshroom_1.0_M_L.3mf` (and `.step`). Print it as it lies, without supports, in PETG with 0.2 mm layers. The blocks are marked with their size on the back, the pins on their underside.
+That writes `out/snapshroom_1.1_M_L.3mf` (and `.step`). Print it as it lies, without supports, in PETG with 0.2 mm layers. The blocks are marked with their size on the back, the pins on their underside.
 
 **Without Python:** the [releases](https://github.com/Ziemniaczenka/snapshroom/releases) have the plate as 3MF and STEP, and a ZIP with every tested joint as STEP for any CAD program: M and L at 90, 45, 0, -45 and -90, each file with the pin, the socket negative and the socket.
 
@@ -107,7 +108,7 @@ The socket goes this deep into your part, at most, over all angles from -90 to 9
 
 ![The socket printed at five angles, cut through the pin's axis (back) and at the arms' layer (front): the opening turns, the arms stay flat](docs/print_angles.png)
 
-- **Each arm is built on a bridge,** two lines wide, from its root to the wall. The bridges break the first time you put the pin in: expect the first push to be harder.
+- **Each arm is built on a bridge,** two lines wide, that starts at its root. In L it goes on to the wall, in M it ends on a small post under the arm's free end. The first time you put the pin in, the arms break off the wall or the post: expect that push to be harder.
 - **The side wall stops the arm** just behind its furthest position, so it can't be bent too far.
 - **The ceiling over the arms starts with straight bridges,** with a few layers of air above the arms, so they don't stick to it.
 - **Every value can be changed:** `SnapPin("M", neck_d=3.1)`. Give the pin and the socket the same changes. The table and what each value does are at the top of [src/snapshroom.py](src/snapshroom.py). A changed value is no longer the tested joint: print a test first.
@@ -122,7 +123,7 @@ In the code, but not finished: they work in some directions, or weren't printed 
 | --- | --- |
 | `"S"` (3 mm opening) | works, but gets weaker at +45 and ±90 after many clicks |
 | `"MF"`, `"LF"`: a stronger click, the same pins as M and L | LF worked at every angle tested. MF broke at +90 on the first push; less preload there fixes it, not yet in the table |
-| `post=0.8` | a post under the arm's free end instead of the bridge to the wall: worked as well as the bridge |
+| `SnapSocketNegative("L", beta, post=0.4)` | M's post in L, instead of the bridge to the wall. Not printed yet: L's bridge hasn't caused trouble. `post=0` gives M its bridge from release 1.0 back |
 | `SnapDoublePin("M")` | a loose pin for two sockets, when neither part can have a pin. Printed lying on its flat side, or with `flat=False` round and standing on a tip |
 | `SnapPin("L", shaft_l=6)` | a dowel: a round shaft before the snap, in a close bore, carries bending. The socket needs the same `shaft_l`. Tested only at 0 |
 
@@ -140,13 +141,13 @@ pytest              about 4 minutes
 pytest -m slow      every angle and 60 random parameter sets, about 8 minutes
 ```
 
-`tests/test_frozen.py` holds release 1.0's geometry: the volume, area and bounding box of M and L at every 5°. A change to the code must keep them; a change to what prints is a new release.
+`tests/test_frozen.py` holds the geometry of releases 1.0 and 1.1: the volume, area and bounding box of M and L at every 5°. A change to the code must keep them; a change to what prints is a new release.
 
 | | |
 | --- | --- |
 | `tools/test_bodies.py` | pairs and blocks (all five angles in one) to print and pull apart, with a marking (version number, beta). Also with windows, to watch the arms. `TESTS` is the next test plate, `RELEASE` the one above |
 | `tools/try_plate.py` | exports `RELEASE`: the plate in [Try it first](#try-it-first) |
-| `tools/release.py` | the files for a GitHub release: the plate (3MF, STEP) and the joints as STEP in a ZIP, into `out/release_1.0/` |
+| `tools/release.py` | the files for a GitHub release: the plate (3MF, STEP) and the joints as STEP in a ZIP, into `out/release_1.1/` |
 | `tools/figures.py` | the pictures in this README, drawn from the code (`tools/render.py`) |
 | `tests/checks.py` | geometry, overhangs, layers, and a rough estimate of the force |
 

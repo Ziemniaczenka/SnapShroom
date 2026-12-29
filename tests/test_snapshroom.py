@@ -62,8 +62,8 @@ def test_preload():
 
 @pytest.mark.parametrize("beta, values", [(0, dict(beam=0)), (-30, {}), (30, {}), (60, {}), (90, {}), (-90, {}), (90, dict(rib=0))])
 def test_beam_and_rib(beta, values):
-    """Both are only there at some angles: the sizes' own tests don't see every case."""
-    p = replace(M, **values)
+    """Both are only there at some angles: the sizes' own tests don't see every case. The rib only with a bridge."""
+    p = replace(M, post=0.0, **values)
     assert check(p, beta) == []
     assert bool(sf._arm_parts(p, beta).rib) == (p.rib > 0 and abs(beta) >= 60)
 
@@ -121,6 +121,11 @@ def test_strong_has_the_same_pin(size):
     assert SnapPin(size + "F").volume == pytest.approx(SnapPin(size).volume, rel=1e-9)
 
 
+def test_who_has_a_post():
+    """M since 1.1. The others keep the bridge to the wall, as printed."""
+    assert {name: p.post for name, p in SIZES.items()} == {"S": 0, "M": 0.4, "L": 0, "MF": 0, "LF": 0}
+
+
 @pytest.mark.parametrize("beta, post", [(0, 0.8), (90, 0.8), (90, 0.4), pytest.param(0, 0.4, marks=pytest.mark.slow)]
                          + [pytest.param(beta, post, marks=pytest.mark.slow) for beta in (-90, -45, 45) for post in (0.8, 0.4)])
 def test_post(beta, post):
@@ -135,21 +140,21 @@ def test_post(beta, post):
 def test_long_bridge(beta, longer):
     """A longer bridge from the arm's end to the wall (plate 18): only the slot gets longer, no deeper. At 45 the slanted
     front wall ends it: 1.64 along its underside, 1.44 along its top."""
-    p = replace(SIZES["M"], bridge_l=2.5)
+    p = replace(SIZES["M"], post=0.0, bridge_l=2.5)
     assert check(p, beta) == []
     y0, y1 = sf._room(p, beta).y0, -p.tooth_w / 2
     assert y1 - y0 == pytest.approx(2.5)
     free = sf._arm_parts(p, beta).slot & sf._room(p, beta).plane * sf._box((2.4, 2.5), (-99, y1), (-p.arm_height(beta) / 2, -p.arm_height(beta) / 2 + 0.2))
     length = (sf._room(p, beta).plane.location.inverse() * free).bounding_box()
     assert y1 - length.min.Y == pytest.approx(longer, abs=0.01)
-    released, now = (SnapSocketNegative("M", beta, bridge_l=length).bounding_box() for length in (0, 2.5))
+    released, now = (SnapSocketNegative("M", beta, post=0.0, bridge_l=length).bounding_box() for length in (0, 2.5))
     assert now.size.Z == pytest.approx(released.size.Z, abs=1e-6) and now.size.X == pytest.approx(released.size.X, abs=1e-6)
 
 
 @pytest.mark.parametrize("beta", [90, 45] + [pytest.param(beta, marks=pytest.mark.slow) for beta in (60, 0, -45, -90)])
 def test_stand(beta):
     """A stand under the arm's end, one layer of air between, instead of the bridge to the wall (plate 18)."""
-    p = replace(SIZES["M"], stand=0.2)
+    p = replace(SIZES["M"], post=0.0, stand=0.2)
     assert check(p, beta) == []
     side = sf._arm_parts(p, beta)
     assert side.post is None and side.rib.distance_to(side.bridge) == pytest.approx(0.2, abs=1e-6)
@@ -201,7 +206,8 @@ def test_tooth_rests_on_the_steep_slope(size):
         (lambda: SnapPin("M", preload90=-0.1), "must not be negative"),
         (lambda: SnapPin("M", post=0.2), "post 0.2 must be 0"),
         (lambda: SnapPin("M", stand=0.1), "stand 0.1 must be 0"),
-        (lambda: SnapPin("M", stand=0.2, bridge_l=2.5), "only one of"),
+        (lambda: SnapPin("L", stand=0.2, bridge_l=2.5), "only one of"),
+        (lambda: SnapPin("M", stand=0.2), "set post=0"),
     ],
 )
 def test_errors_say_what_is_wrong(make, message):
@@ -337,8 +343,36 @@ def test_strip():
     pointed = bodies._pointed(pin, 1.2)  # only its tip is smaller: it fits every socket the pin fits
     assert pointed.is_valid and len(pointed.solids()) == 1 and 0 < pin.volume - pointed.volume < 0.1 * pin.volume
     assert pointed.bounding_box().size.Z == pytest.approx(pin.bounding_box().size.Z, abs=1e-3)
-    with pytest.raises(ValueError, match="only for sockets opening up"):
+    with pytest.raises(ValueError, match="need a reach"):
         bodies.test_pair("M", 0, "74", strip=(0,))
+    with pytest.raises(ValueError, match="2 more than the mating face"):
+        bodies.test_pair("M", 0, "74", strip=(0,), reach=5)
+
+
+@pytest.mark.parametrize("size, beta", [("M", beta) for beta in (90, 60, 45, 0, -45, -90)] + [("L", beta) for beta in (60, 45, -45)])
+def test_strip_at_every_beta(size, beta):
+    """One kind of pin plate fits the strips of every beta, either way round, and touches only the teeth. The strip's
+    back is parallel to its openings, except at 60: there the plate stays clear of the table the strip stands on."""
+    reach = {"M": bodies.REACH_M, "L": 8.0}[size]
+    strip = bodies.SnapTestStrip(size, 2, "97", beta=beta, post=0.4, mode=Mode.PRIVATE)
+    plate = bodies.SnapTestPins(size, version="97", reach=reach, post=0.4, mode=Mode.PRIVATE)
+    first, second = (mate.position for mate in strip.mates)
+    middle = Pos((first + second) / 2) * bodies.print_location(beta)
+    strip = middle.inverse() * Part(strip.wrapped)  # in the joints' frame, between two of them
+    p = replace(SIZES[size], post=0.4)
+    teeth = (SnapPin(p, mode=Mode.PRIVATE) & SnapSocket(p, beta, mode=Mode.PRIVATE)).volume  # what they press on one pin
+    for turn in (0, 180):
+        inside = Rot(Z=turn) * Pos(0, 0, -bodies.WING_T) * Part(plate.wrapped) & strip
+        assert len(inside.solids()) == 4 and inside.volume == pytest.approx(2 * teeth, rel=0.01)
+    deepest = max(v.Z for v in strip.vertices())
+    backs = [f for f in strip.faces().filter_by(GeomType.PLANE) if f.normal_at().Z > 0.9999 and f.center().Z > deepest - 1e-4]
+    if beta == 60:
+        assert not backs
+        low = min((middle * Pos(0, y, 0)).position.Z for y in (-reach, reach))
+        assert low > 1  # the strip stands on z = 0
+    else:  # it reaches REST to both sides of the pins
+        back = max(backs, key=lambda f: f.area).bounding_box()
+        assert back.min.Y < 0.1 - bodies.REST and back.max.Y > bodies.REST - 0.1
 
 
 def test_tool():
